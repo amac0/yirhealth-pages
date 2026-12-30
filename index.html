@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<!-- ABOUTME: Page template for the health year-in-review dashboard. -->
+<!-- ABOUTME: build.js inlines src/styles.css and src/*.js at the INLINE markers. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention Feed: Health</title>
+<link rel="icon" href="https://attentionfeed.com/shared/favicon.ico">
+<!-- Google Analytics loads only after consent; see the shared consent script -->
+<script src="https://attentionfeed.com/shared/consent.js" data-ga-id="G-BGDPXJFXEV" defer></script>
+<link rel="stylesheet" href="https://attentionfeed.com/shared/shared.css">
+<script src="https://attentionfeed.com/shared/shared.js" defer></script>
+<style>
+/* ABOUTME: Styles for the health year-in-review dashboard, on top of the shared AttentionFeed stylesheet. */
+/* ABOUTME: Chart colours are a validated palette led by the AttentionFeed burgundy, which carries the data. */
+:root {
+  color-scheme: light;
+  --page: #faf8f5;
+  --surface: #ffffff;
+  --ink: #2a2422;
+  --ink-2: #5c5450;
+  --grid: #ece6e0;
+  --axis: #c9c0b8;
+  --border: #e8e2dc;
+  --primary: #6e1423;
+  --primary-light: #fdf2f4;
+  --series-1: #a8233a;
+  --series-2: #257de0;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --seq-0: #f3e7e9;
+  --seq-1: #e3a9b3;
+  --seq-2: #c9566a;
+  --seq-3: #a8233a;
+  --seq-4: #6e1423;
+  --radius: 12px;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --display: 'Baloo 2', cursive;
+  --sans: 'Inter', sans-serif;
+  /* The Wrapped story keeps a narrow face, so its big numbers fit across a card. */
+  --story-display: Bahnschrift, "DIN Alternate", "DIN Condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+}
+
+/* Box sizing and the body margin repeat the shared reset, so the layout holds if the shared stylesheet does not load. */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 15px/1.5 var(--sans);
+}
+h1, h2, .year { font-family: var(--display); font-weight: 700; color: var(--primary); }
+h2 { font-size: 1.5rem; margin: 0 0 0.5rem; line-height: 1.3; }
+
+/* Page shape shared with the other AttentionFeed tools. */
+.page { max-width: 1100px; margin: 2rem auto; padding: 0 1rem 4rem; }
+.page-title { font-size: 2rem; line-height: 1.2; margin-bottom: 0.375rem; }
+.page-subtitle { color: var(--ink-2); font-size: 0.875rem; margin-bottom: 1.5rem; max-width: 80ch; }
+.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem; }
+.help-panel { margin-bottom: 1.5rem; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.help-panel summary { padding: 0.75rem 1.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--primary); cursor: pointer; list-style: none; }
+.help-panel summary::-webkit-details-marker { display: none; }
+.help-panel summary::before { content: '\25B6'; display: inline-block; margin-right: 0.5rem; font-size: 0.625rem; transition: transform 0.15s; }
+.help-panel[open] summary::before { transform: rotate(90deg); }
+.help-panel summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.help-content { padding: 0 1.25rem 1rem; font-size: 0.8125rem; color: var(--ink-2); line-height: 1.7; }
+.help-content ol { padding-left: 1.25rem; }
+.help-content li { margin-bottom: 0.375rem; }
+.help-content strong { color: var(--ink); }
+
+.upload-zone { position: relative; border: 2px dashed var(--border); border-radius: var(--radius); text-align: center; transition: border-color 0.15s, background 0.15s; }
+.upload-zone label { display: block; padding: 2.5rem 2rem; cursor: pointer; }
+.upload-zone:hover, .upload-zone.dragging { border-color: var(--primary); background: var(--primary-light); }
+.upload-zone:focus-within { outline: 2px solid var(--primary); outline-offset: 2px; }
+.upload-title { display: block; font-size: 1.125rem; font-weight: 600; margin-bottom: 0.25rem; }
+.upload-hint { display: block; color: var(--ink-2); font-size: 0.875rem; }
+.upload-zone input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.note { color: var(--ink-2); margin: 0; max-width: 70ch; }
+#status { margin: 0.75rem 0 0; color: var(--ink-2); font-size: 0.875rem; }
+#status:empty { margin: 0; }
+
+#years[hidden] { display: none; }
+#years {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  margin-top: 2rem;
+  border-bottom: 1px solid var(--axis);
+}
+#years button {
+  font: 600 1rem var(--display);
+  padding: 0.5rem 0.9rem;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+#years button[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); }
+#years button:focus-visible { outline: 2px solid var(--series-1); outline-offset: -2px; }
+
+.year-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1.5rem; margin: 1.5rem 0 1rem; }
+.year { font-size: clamp(4rem, 12vw, 8rem); line-height: 0.9; margin: 0; }
+.summary { font-size: 1.15rem; max-width: 46ch; margin: 0; }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tile { background: var(--surface); padding: 0.9rem 1rem; }
+.tile .label { color: var(--ink-2); font-size: 0.85rem; }
+.tile .value { font-size: 1.75rem; font-weight: 600; line-height: 1.2; }
+.tile .unit { font-size: 0.9rem; font-weight: 400; color: var(--ink-2); margin-left: 0.2em; }
+
+.block { margin-top: 2.5rem; }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 2rem; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+
+.lanes { margin-top: 1rem; border-top: 1px solid var(--axis); }
+.lane {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) 10rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--grid);
+}
+.lane .name { font: 600 1.25rem var(--display); }
+.lane .target { color: var(--ink-2); font-size: 0.9rem; }
+.target-input { width: 3.2em; font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--axis); border-radius: 4px; padding: 0 0.2em; }
+/* The hidden button keeps its space, so showing it never moves what is under the pointer. */
+.auto-target[hidden] { visibility: hidden; }
+.target-input:focus-visible, .auto-target:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.auto-target { display: block; margin-top: 0.2rem; font: inherit; font-size: 0.8rem; color: var(--ink-2); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.lane .score { font-size: 1.05rem; font-weight: 600; }
+.lane .streak { color: var(--ink-2); font-size: 0.9rem; }
+@media (max-width: 700px) { .lane { grid-template-columns: 1fr; gap: 0.3rem; } }
+
+/* Unfilled cells still take the pointer across their whole area, so their tooltips work. */
+.wk.none { fill: none; stroke: var(--axis); stroke-width: 1; pointer-events: all; }
+.wk.some { fill: var(--seq-1); }
+.wk.hit { fill: var(--seq-3); }
+.wk.over { fill: var(--seq-4); }
+.wk.future { fill: none; stroke: var(--grid); stroke-width: 1; stroke-dasharray: 2 2; pointer-events: all; }
+.wk:hover, .day:hover { stroke: var(--ink); stroke-width: 1.5; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; color: var(--ink-2); font-size: 0.85rem; margin-top: 0.5rem; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 0.35rem; vertical-align: -1px; }
+.legend .none { background: none; box-shadow: inset 0 0 0 1px var(--axis); }
+.legend .some { background: var(--seq-1); }
+.legend .hit { background: var(--seq-3); }
+.legend .over { background: var(--seq-4); }
+
+.ranked { list-style: none; padding: 0; margin: 0; }
+.ranked li { display: grid; grid-template-columns: 9rem minmax(0, 1fr) 3rem; gap: 0.75rem; align-items: center; padding: 0.3rem 0; }
+.ranked .meter { height: 8px; border-radius: 4px; background: var(--seq-0); overflow: hidden; }
+.ranked .meter span { display: block; height: 100%; border-radius: 4px; background: var(--series-1); }
+.ranked .count { text-align: right; font-variant-numeric: tabular-nums; }
+
+.day.l0 { fill: var(--seq-0); }
+.day.l1 { fill: var(--seq-1); }
+.day.l2 { fill: var(--seq-2); }
+.day.l3 { fill: var(--seq-3); }
+.scale { display: flex; align-items: center; gap: 3px; color: var(--ink-2); font-size: 0.8rem; margin-top: 0.4rem; }
+.scale span { margin: 0 0.4rem; }
+.scale i { width: 11px; height: 11px; border-radius: 2px; }
+.scale .l0 { background: var(--seq-0); }
+.scale .l1 { background: var(--seq-1); }
+.scale .l2 { background: var(--seq-2); }
+.scale .l3 { background: var(--seq-3); }
+
+.chart, .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.75rem; }
+.panel h3 { font-size: 1rem; margin: 0 0 0.25rem; }
+.panel .sub { color: var(--ink-2); font-size: 0.85rem; margin: 0 0 0.5rem; }
+.sleep-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+.sleep-side { display: grid; gap: 1rem; align-content: start; }
+@media (max-width: 900px) { .sleep-grid { grid-template-columns: 1fr; } }
+.facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 1rem; margin: 0; }
+.facts dt { color: var(--ink-2); font-size: 0.85rem; }
+.facts dd { margin: 0; font-size: 1.2rem; font-weight: 600; }
+.stagebar { display: flex; gap: 2px; height: 28px; margin: 0.5rem 0; }
+.stagebar span { border-radius: 4px; color: #ffffff; font-size: 0.8rem; padding: 0.3rem 0.4rem; white-space: nowrap; overflow: hidden; }
+.stagebar .deep, .legend .deep { background: var(--series-1); }
+.stagebar .light, .legend .light { background: var(--series-2); }
+.stagebar .rem, .legend .rem { background: var(--series-3); }
+.stagebar .wake, .legend .wake { background: var(--series-4); color: #0b0b0b; }
+.multiples { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+.empty-state { color: var(--ink-2); padding: 1rem 0; margin: 0; }
+
+svg text { font: 11px var(--sans); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+svg .value { fill: var(--ink); font-weight: 600; }
+svg .empty { font-size: 14px; }
+svg .grid { stroke: var(--grid); stroke-width: 1; }
+svg .axis { stroke: var(--axis); stroke-width: 1; }
+svg .bar { fill: var(--series-1); }
+svg .line { stroke: var(--series-1); }
+svg .area { fill: var(--series-1); opacity: 0.1; }
+svg .hitbox { fill: transparent; }
+svg .dot, svg .crosshair { visibility: hidden; }
+svg .dot { fill: var(--series-1); stroke: var(--surface); stroke-width: 2; }
+svg .crosshair { stroke: var(--axis); stroke-width: 1; }
+svg .hit:hover .dot, svg .hit:hover .crosshair { visibility: visible; }
+svg .mark:hover .bar { opacity: 0.8; }
+
+details { margin-top: 0.5rem; font-size: 0.85rem; }
+summary { color: var(--ink-2); cursor: pointer; }
+table { border-collapse: collapse; margin-top: 0.4rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px solid var(--grid); }
+.scroll { max-height: 16rem; overflow: auto; }
+
+#tip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--ink);
+  color: var(--page);
+  padding: 0.3rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  z-index: 10;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #dashboard.entering .lane { animation: lane-in 400ms ease-out both; }
+  @keyframes lane-in { from { opacity: 0; transform: translateX(-8px); } }
+}
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Section links under the headline tiles. */
+.jump { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.6rem; margin: 1rem 0 0; font-size: 1rem; }
+.jump span { color: var(--axis); }
+.jump a, .wrapped-open { color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em; }
+.wrapped-open { font: inherit; font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; }
+.jump a:focus-visible, .wrapped-open:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+.block[id] { scroll-margin-top: 1rem; }
+
+/* The Wrapped story: one solid colour field per card, the main number as large as the card allows. */
+.story { margin: auto; padding: 0; border: 0; background: none; max-width: 100vw; max-height: 100dvh; overflow: visible; }
+.story::backdrop { background: rgba(8, 12, 16, 0.88); }
+.story-card {
+  --story-w: min(100vw, 30rem);
+  position: relative;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  width: var(--story-w);
+  height: min(100dvh, 52rem);
+  padding: 1rem 1.5rem 1.25rem;
+  border-radius: 14px;
+  background: #1b64be;
+  color: #ffffff;
+  cursor: pointer;
+  user-select: none;
+}
+@media (max-width: 600px) { .story-card { --story-w: 100vw; height: 100dvh; border-radius: 0; } }
+.story-card[data-kind="activity"] { background: #0d5c48; }
+.story-card[data-kind="firsts"] { background: #8a1c7c; }
+.story-card[data-kind="when"] { background: #0b4f6c; }
+.story-card[data-kind="comeback"] { background: #ffb3a7; color: #3b0d06; }
+.story-card[data-kind="bigday"] { background: #c9f26b; color: #1d2a05; }
+.story-card[data-kind="distance"] { background: #d9d2ff; color: #241a5c; }
+.story-card[data-kind="streak"] { background: #f2a600; color: #17212b; }
+.story-card[data-kind="routine"] { background: #3d2a8c; }
+.story-card[data-kind="month"] { background: #c2410c; }
+.story-card[data-kind="sleep"] { background: #101a3a; }
+.story-card[data-kind="steps"] { background: #8fdcc4; color: #0c2a22; }
+.story-card[data-kind="heart"] { background: #a3123a; }
+.story-card[data-kind="summary"] { background: #f2f4f6; color: #17212b; }
+
+.story-progress { display: flex; gap: 4px; }
+.story-progress i { flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.25; }
+.story-progress i.seen { opacity: 0.6; }
+.story-progress i.now { opacity: 1; }
+.story-top { display: flex; justify-content: space-between; align-items: center; margin-top: 0.5rem; }
+.story-count { margin: 0; font-size: 0.85rem; opacity: 0.8; font-variant-numeric: tabular-nums; }
+.story-close { font: 1.6rem/1 var(--sans); color: inherit; background: none; border: 0; padding: 0.2rem 0.4rem; cursor: pointer; }
+
+/* On a short screen the card's words scroll, so its buttons stay on screen. */
+.story-body { align-self: end; min-height: 0; max-height: 100%; overflow-y: auto; padding-bottom: 2rem; }
+.story-kicker { margin: 0 0 0.5rem; font: 600 1.2rem var(--story-display); }
+.story-big {
+  margin: 0;
+  font-family: var(--story-display);
+  font-weight: 700;
+  line-height: 0.85;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  /* Sized so the longest number or month name still fits across the card, and leaves room on a short one. */
+  font-size: min(11rem, 22dvh, calc((var(--story-w) - 3rem) * 1.4 / var(--chars, 3)));
+  /* A number never splits across lines, where "7,75 / 5" could be misread. */
+  white-space: nowrap;
+}
+/* Letters run wider than digits in most fonts, so a word such as a month name gets a smaller size. */
+.story-big.word { font-size: min(11rem, 22dvh, calc((var(--story-w) - 3rem) * 1.3 / var(--chars, 3))); white-space: normal; overflow-wrap: anywhere; }
+.story-rest { margin: 0.75rem 0 0; font-size: 1.35rem; line-height: 1.3; max-width: 22ch; }
+.story-details { list-style: none; padding: 0; margin: 1.25rem 0 0; font-size: 1rem; line-height: 1.4; }
+.story-details li + li { margin-top: 0.4rem; }
+.story-stats { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6rem 1.25rem; align-items: baseline; margin: 1.5rem 0 0; }
+.story-stats dt { font-size: 0.95rem; }
+/* A long one-word activity name wraps rather than running off a narrow card. */
+.story-stats dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font: 700 2.2rem/1 var(--story-display); font-variant-numeric: tabular-nums; }
+.story-done, .story-save, .story-nav button {
+  font: 600 1rem var(--sans);
+  color: inherit;
+  background: none;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  padding: 0.45rem 1.1rem;
+  cursor: pointer;
+}
+.story-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 2rem; }
+.story-nav { display: flex; justify-content: space-between; }
+.story-nav button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+.story-card:focus { outline: none; }
+.story-card button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.story-card[data-kind="summary"] .story-kicker { font-size: 2.6rem; line-height: 1; }
+
+</style>
+</head>
+<body>
+<af-header project-name="Health" project-url="."></af-header>
+
+<main class="page">
+<h1 class="page-title">Health Year in Review</h1>
+<p class="page-subtitle">Load your Google Takeout of Google Fit and Google Health to see each year's workouts, routines, sleep and heart. All processing happens in your browser — your data is not uploaded anywhere. NB Coded by AI with Claude Code.</p>
+
+<details class="help-panel">
+  <summary>How to use this tool</summary>
+  <div class="help-content">
+    <ol>
+      <li><strong>Get your data:</strong> Go to takeout.google.com, choose Fit and Google Health (whichever you have), and export them as a .zip.</li>
+      <li><strong>Load:</strong> Drop the zip below, or click to choose it. A large export can take a minute to read.</li>
+      <li><strong>Explore:</strong> Pick a year, adjust routine targets, and open that year's Wrapped story.</li>
+    </ol>
+  </div>
+</details>
+
+<div class="card">
+  <div class="upload-zone" id="dropzone">
+    <label for="file">
+      <span class="upload-title">Drop your Takeout zip here</span>
+      <span class="upload-hint">Or click to choose it. The file is read in this tab and never uploaded.</span>
+    </label>
+    <input type="file" id="file" accept=".zip,application/zip">
+  </div>
+  <p id="status" role="status" aria-live="polite"></p>
+</div>
+
+<nav id="years" role="tablist" aria-label="Year" hidden></nav>
+
+<div id="dashboard" hidden>
+  <section class="year-head">
+    <p class="year" id="year-title"></p>
+    <p class="summary" id="year-summary"></p>
+  </section>
+  <section id="headline" class="tiles" aria-label="Headline numbers"></section>
+  <nav class="jump" aria-label="Sections">
+    <a href="#routines-section">Routines</a><span aria-hidden="true">|</span>
+    <a href="#sleep-section">Sleep</a><span aria-hidden="true">|</span>
+    <a href="#heart-section">Heart &amp; Body</a><span aria-hidden="true">|</span>
+    <button type="button" id="wrapped-open" class="wrapped-open">Wrapped</button>
+  </nav>
+
+  <section class="block" id="routines-section">
+    <h2>Routines</h2>
+    <p class="note">An activity counts as a routine when you did it in at least 5 weeks. Its target is the number of sessions you most often did in a week; you can type a different target, and it applies to every year until you reload the page.</p>
+    <div id="routines"></div>
+  </section>
+
+  <section class="block split">
+    <div>
+      <h2>Other activities</h2>
+      <div id="activities"></div>
+    </div>
+    <div>
+      <h2>Active days</h2>
+      <div id="heatmap" class="chart"></div>
+      <div class="scale" aria-hidden="true"><span>Fewer</span><i class="l0"></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><span>More workouts</span></div>
+    </div>
+  </section>
+
+  <section class="block" id="sleep-section">
+    <h2>Sleep</h2>
+    <div id="sleep"></div>
+  </section>
+
+  <section class="block" id="heart-section">
+    <h2>Heart and body</h2>
+    <div id="body" class="multiples"></div>
+  </section>
+</div>
+</main>
+<af-footer></af-footer>
+<dialog id="story" class="story"></dialog>
+<div id="tip" role="tooltip" hidden></div>
+<script>
+// ABOUTME: Formatting and element helpers shared by the dashboard and the Wrapped story.
+// ABOUTME: Numbers, durations and month names in one place so both views read the same.
+(function (root) {
+  const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
+    'September', 'October', 'November', 'December'];
+
+  const num = (v) => Math.round(v).toLocaleString('en-US');
+
+  function duration(minutes) {
+    const m = Math.round(minutes);
+    return Math.floor(m / 60) + 'h ' + String(m % 60).padStart(2, '0') + 'm';
+  }
+
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') node.className = v;
+      else if (k === 'html') node.innerHTML = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children) {
+      if (c === null || c === undefined) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+
+  const api = { MONTH_NAMES, num, duration, el };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Minimal zip reader that lists entries and inflates single files from a Blob.
+// ABOUTME: Uses Blob.slice and DecompressionStream so huge archives are never loaded whole.
+(function (root) {
+  const EOCD_SIG = 0x06054b50;
+  const ZIP64_LOCATOR_SIG = 0x07064b50;
+  const ZIP64_EOCD_SIG = 0x06064b50;
+  const CENTRAL_SIG = 0x02014b50;
+  const LOCAL_SIG = 0x04034b50;
+
+  async function readBytes(blob, start, length) {
+    const buf = await blob.slice(start, start + length).arrayBuffer();
+    return new DataView(buf);
+  }
+
+  function findEocd(view) {
+    for (let i = view.byteLength - 22; i >= 0; i--) {
+      if (view.getUint32(i, true) === EOCD_SIG) return i;
+    }
+    return -1;
+  }
+
+  async function locateCentralDirectory(blob) {
+    const tailLength = Math.min(blob.size, 65536 + 22);
+    const tailStart = blob.size - tailLength;
+    const tail = await readBytes(blob, tailStart, tailLength);
+    const at = findEocd(tail);
+    if (at < 0) throw new Error('This file is not a zip archive');
+    let count = tail.getUint16(at + 10, true);
+    let size = tail.getUint32(at + 12, true);
+    let offset = tail.getUint32(at + 16, true);
+    const locatorAt = at - 20;
+    if (locatorAt >= 0 && tail.getUint32(locatorAt, true) === ZIP64_LOCATOR_SIG) {
+      const z64Offset = Number(tail.getBigUint64(locatorAt + 8, true));
+      const z64 = await readBytes(blob, z64Offset, 56);
+      if (z64.getUint32(0, true) === ZIP64_EOCD_SIG) {
+        count = Number(z64.getBigUint64(32, true));
+        size = Number(z64.getBigUint64(40, true));
+        offset = Number(z64.getBigUint64(48, true));
+      }
+    }
+    return { count, size, offset };
+  }
+
+  function applyZip64Extra(view, start, length, entry) {
+    let p = start;
+    while (p + 4 <= start + length) {
+      const id = view.getUint16(p, true);
+      const len = view.getUint16(p + 2, true);
+      if (id === 0x0001) {
+        let q = p + 4;
+        if (entry.size === 0xffffffff) { entry.size = Number(view.getBigUint64(q, true)); q += 8; }
+        if (entry.compressedSize === 0xffffffff) {
+          entry.compressedSize = Number(view.getBigUint64(q, true)); q += 8;
+        }
+        if (entry.offset === 0xffffffff) { entry.offset = Number(view.getBigUint64(q, true)); }
+      }
+      p += 4 + len;
+    }
+  }
+
+  function parseCentralDirectory(view, count) {
+    const decoder = new TextDecoder('utf-8');
+    const entries = [];
+    let p = 0;
+    for (let i = 0; i < count; i++) {
+      if (view.getUint32(p, true) !== CENTRAL_SIG) throw new Error('Corrupt zip central directory');
+      const nameLength = view.getUint16(p + 28, true);
+      const extraLength = view.getUint16(p + 30, true);
+      const commentLength = view.getUint16(p + 32, true);
+      const nameBytes = new Uint8Array(view.buffer, view.byteOffset + p + 46, nameLength);
+      const entry = {
+        name: decoder.decode(nameBytes),
+        method: view.getUint16(p + 10, true),
+        compressedSize: view.getUint32(p + 20, true),
+        size: view.getUint32(p + 24, true),
+        offset: view.getUint32(p + 42, true),
+      };
+      applyZip64Extra(view, p + 46 + nameLength, extraLength, entry);
+      entries.push(entry);
+      p += 46 + nameLength + extraLength + commentLength;
+    }
+    return entries;
+  }
+
+  async function readEntryBytes(blob, entry) {
+    const local = await readBytes(blob, entry.offset, 30);
+    if (local.getUint32(0, true) !== LOCAL_SIG) throw new Error('Corrupt zip entry: ' + entry.name);
+    const dataStart = entry.offset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+    const data = blob.slice(dataStart, dataStart + entry.compressedSize);
+    if (entry.method === 0) return new Uint8Array(await data.arrayBuffer());
+    if (entry.method !== 8) throw new Error('Unsupported zip compression for ' + entry.name);
+    const stream = data.stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function openZip(blob) {
+    const dir = await locateCentralDirectory(blob);
+    const view = await readBytes(blob, dir.offset, dir.size);
+    const entries = parseCentralDirectory(view, dir.count);
+    return {
+      entries,
+      readText: async (entry) => new TextDecoder('utf-8').decode(await readEntryBytes(blob, entry)),
+    };
+  }
+
+  const api = { openZip };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Parsers that turn Takeout CSV and JSON text into plain exercise, sleep and daily records.
+// ABOUTME: Covers Google Health (Fitbit) CSVs and legacy Google Fit session JSON.
+(function (root) {
+  function parseCsvRows(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inQuotes) {
+        if (c === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (c === '"') inQuotes = false;
+        else field += c;
+      } else if (c === '"') inQuotes = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); rows.push(row); row = []; field = '';
+      } else field += c;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  function parseCsv(text) {
+    const rows = parseCsvRows(text.replace(/^\uFEFF/, ''));
+    if (!rows.length) return [];
+    const header = rows[0];
+    return rows.slice(1).filter((r) => r.length > 1 || r[0] !== '').map((r) => {
+      const obj = {};
+      header.forEach((h, i) => { obj[h] = r[i] === undefined ? '' : r[i]; });
+      return obj;
+    });
+  }
+
+  const ACTIVITY_NAMES = {
+    'walking': 'Walk', 'outdoor walk': 'Walk', 'walk': 'Walk',
+    'running': 'Run', 'outdoor run': 'Run', 'run': 'Run',
+    'biking': 'Bike', 'outdoor bike': 'Bike', 'bike': 'Bike',
+    'standup_paddleboarding': 'Paddleboarding',
+    'swimming': 'Swim',
+    'swimming.pool': 'Swim',
+    'swimming.open_water': 'Swim - open',
+    'hiking': 'Hike',
+    'running.treadmill': 'Treadmill run',
+    'walking.treadmill': 'Treadmill walk',
+    'biking.spinning': 'Spinning',
+    'biking.stationary': 'Stationary bike',
+  };
+
+  function normalizeActivity(raw) {
+    const name = (raw || '').trim();
+    if (!name) return 'Workout';
+    const known = ACTIVITY_NAMES[name.toLowerCase()];
+    if (known) return known;
+    // A dotted Fit subtype with no name of its own, such as biking.road, takes its base activity's name.
+    const base = /^([a-z_]+)\.[a-z_.]+$/.exec(name);
+    if (base && ACTIVITY_NAMES[base[1]]) return ACTIVITY_NAMES[base[1]];
+    // Other names are written in sentence case, so Fit identifiers such as strength_training and
+    // Google Health names such as Strength Training become the same activity.
+    const words = name.replace(/[_.]+/g, ' ').toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  }
+
+  const OFFSET = /^([+-])(\d{1,2}):(\d{1,2})$/;
+
+  // Offset like "-04:00" or "-4:0" to minutes east of UTC.
+  function offsetMinutes(offset) {
+    const m = OFFSET.exec(offset || '');
+    if (!m) return 0;
+    const mins = Number(m[2]) * 60 + Number(m[3]);
+    return m[1] === '-' ? -mins : mins;
+  }
+
+  const isValidDate = (d) => Number.isFinite(d.getTime());
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+  // Google Health marks exercises the user deleted; empty and UNSPECIFIED mean the exercise stands.
+  const isDeleted = (r) => !!r.deletion_reason && r.deletion_reason !== 'UNSPECIFIED';
+
+  function localDateOf(date, offset) {
+    return new Date(date.getTime() + offsetMinutes(offset) * 60000).toISOString().slice(0, 10);
+  }
+
+  // Minutes after local midnight at the start, or null when the row has no readable offset.
+  function localStartMinutes(date, offset) {
+    if (!OFFSET.test(offset || '')) return null;
+    const shifted = new Date(date.getTime() + offsetMinutes(offset) * 60000);
+    return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+  }
+
+  function parseExercises(rows) {
+    // Rows whose start or end time cannot be read are skipped.
+    const readable = (r) => isValidDate(new Date(r.exercise_start)) &&
+      isValidDate(new Date(r.exercise_end || r.exercise_start));
+    return rows.filter((r) => r.exercise_start && readable(r) && !isDeleted(r)).map((r) => {
+      const start = new Date(r.exercise_start);
+      return {
+        start,
+        end: new Date(r.exercise_end || r.exercise_start),
+        localDate: localDateOf(start, r.utc_offset),
+        localMinutes: localStartMinutes(start, r.utc_offset),
+        name: normalizeActivity(r.activity_name),
+        source: 'health',
+        logType: r.log_type || '',
+        // Filled in from the Active Zone Minutes series by addZoneMinutes.
+        zoneMinutes: null,
+      };
+    });
+  }
+
+  function parseFitSession(jsonText, fileName) {
+    const s = JSON.parse(jsonText);
+    const activity = s.fitnessActivity || '';
+    if (activity.startsWith('sleep')) return null;
+    const start = new Date(s.startTime);
+    const end = new Date(s.endTime || s.startTime);
+    if (!isValidDate(start) || !isValidDate(end)) {
+      throw new Error('Fit session ' + fileName + ' has no readable start or end time');
+    }
+    // The file name starts with the local start time, as in 2019-03-01T08_15_00.000-05_00_WALKING.json.
+    // Only a clock time followed by its offset is taken as local.
+    const fileDate = /^(\d{4}-\d{2}-\d{2})T(?:(\d{2})_(\d{2})_\d{2}(?:\.\d+)?[+-]\d{2}_\d{2}_)?/.exec(fileName || '');
+    // Heart Points count 1 a minute of moderate and 2 a minute of vigorous effort, like zone minutes.
+    const heart = (s.aggregate || []).find((a) => a.metricName === 'com.google.heart_minutes.summary');
+    return {
+      start,
+      end,
+      localDate: fileDate ? fileDate[1] : start.toISOString().slice(0, 10),
+      localMinutes: fileDate && fileDate[2] ? Number(fileDate[2]) * 60 + Number(fileDate[3]) : null,
+      name: normalizeActivity(activity),
+      source: 'fit',
+      logType: '',
+      zoneMinutes: heart && Number.isFinite(heart.floatValue) ? heart.floatValue : null,
+    };
+  }
+
+  const STAGE_KEYS = { DEEP: 'deep', LIGHT: 'light', REM: 'rem', AWAKE: 'wake', WAKE: 'wake' };
+
+  function stageMinutesBySleep(stageRows) {
+    const bySleep = new Map();
+    for (const r of stageRows) {
+      const key = STAGE_KEYS[r.sleep_stage_type];
+      if (!key) continue;
+      const mins = (new Date(r.sleep_stage_end) - new Date(r.sleep_stage_start)) / 60000;
+      if (!bySleep.has(r.sleep_id)) bySleep.set(r.sleep_id, { deep: 0, light: 0, rem: 0, wake: 0 });
+      bySleep.get(r.sleep_id)[key] += mins;
+    }
+    for (const [id, s] of bySleep) {
+      if (s.deep + s.light + s.rem === 0) bySleep.delete(id);
+    }
+    return bySleep;
+  }
+
+  function parseSleeps(sleepRows, scoreRows, stageRows) {
+    const scores = new Map();
+    for (const r of scoreRows) {
+      const v = parseFloat(r.overall_score);
+      if (Number.isFinite(v)) scores.set(r.sleep_id, v);
+    }
+    const stages = stageMinutesBySleep(stageRows);
+    // Sleeps whose start or end time cannot be read are skipped.
+    const readable = (r) => isValidDate(new Date(r.sleep_start)) && isValidDate(new Date(r.sleep_end));
+    return sleepRows.filter((r) => r.sleep_start && r.sleep_end && readable(r)).map((r) => {
+      const end = new Date(r.sleep_end);
+      return {
+        id: r.sleep_id,
+        localDate: localDateOf(end, r.end_utc_offset),
+        start: new Date(r.sleep_start),
+        end,
+        startOffset: offsetMinutes(r.start_utc_offset),
+        endOffset: offsetMinutes(r.end_utc_offset),
+        minutesAsleep: Number(r.minutes_asleep) || 0,
+        minutesAwake: Number(r.minutes_awake) || 0,
+        score: scores.has(r.sleep_id) ? scores.get(r.sleep_id) : null,
+        // Google Health can hold one record per sleep algorithm for the same night.
+        version: Number((/v(\d+)$/.exec(r.algorithm_version || '') || [0, 0])[1]),
+        stages: stages.get(r.sleep_id) || null,
+      };
+    });
+  }
+
+  // A date that appears more than once gets the mean of its values.
+  function parseDaily(rows, valueColumn) {
+    const byDay = new Map();
+    for (const r of rows) {
+      const raw = r[valueColumn];
+      if (raw === undefined || raw === '') continue;
+      const v = parseFloat(raw);
+      const day = (r.timestamp || '').slice(0, 10);
+      if (!Number.isFinite(v) || !DAY.test(day)) continue;
+      if (!byDay.has(day)) byDay.set(day, []);
+      byDay.get(day).push(v);
+    }
+    const out = new Map();
+    for (const [day, vs] of byDay) out.set(day, vs.reduce((a, b) => a + b, 0) / vs.length);
+    return out;
+  }
+
+  // Instants with the UTC offset recorded at that time, from the rows that carry a readable one.
+  function offsetPoints(rows, timeColumn, offsetColumn) {
+    const points = [];
+    for (const r of rows) {
+      const time = Date.parse(r[timeColumn] || '');
+      if (Number.isFinite(time) && OFFSET.test(r[offsetColumn] || '')) {
+        points.push({ time, offset: offsetMinutes(r[offsetColumn]) });
+      }
+    }
+    return points;
+  }
+
+  // Returns a lookup from an instant to the offset recorded nearest in time; with no points it gives UTC.
+  function nearestOffset(points) {
+    const sorted = points.slice().sort((a, b) => a.time - b.time);
+    return (time) => {
+      if (!sorted.length) return 0;
+      // Binary search for the first point at or after time.
+      let lo = 0;
+      let hi = sorted.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (sorted[mid].time < time) lo = mid + 1;
+        else hi = mid;
+      }
+      const after = sorted[lo];
+      if (after.time < time) return after.offset;
+      const before = lo > 0 ? sorted[lo - 1] : null;
+      return before && time - before.time < after.time - time ? before.offset : after.offset;
+    };
+  }
+
+  // Google Health series rows carry only a UTC time, so offsetAt gives the local offset for each one.
+  // Two devices can log the same movement, so each source is summed on its own and the largest wins.
+  function dailyTotals(rows, column, offsetAt) {
+    const perDay = new Map();
+    for (const r of rows) {
+      const time = Date.parse(r.timestamp || '');
+      const value = parseFloat(r[column]);
+      if (!Number.isFinite(time) || !Number.isFinite(value)) continue;
+      const day = new Date(time + offsetAt(time) * 60000).toISOString().slice(0, 10);
+      if (!perDay.has(day)) perDay.set(day, new Map());
+      const bySource = perDay.get(day);
+      const source = r['data source'] || '';
+      bySource.set(source, (bySource.get(source) || 0) + value);
+    }
+    const out = new Map();
+    for (const [day, bySource] of perDay) out.set(day, Math.max(...bySource.values()));
+    return out;
+  }
+
+  const dailySteps = (rows, offsetAt = () => 0) => dailyTotals(rows, 'steps', offsetAt);
+  // Metres per local day.
+  const dailyDistance = (rows, offsetAt = () => 0) => dailyTotals(rows, 'distance', offsetAt);
+
+  // One column of the Fit daily rollup, keeping only days with a value above zero.
+  function fitDailyColumn(rows, column) {
+    const out = new Map();
+    for (const r of rows) {
+      const v = parseFloat(r[column]);
+      if (DAY.test(r.Date || '') && Number.isFinite(v) && v > 0) out.set(r.Date, v);
+    }
+    return out;
+  }
+
+  const fitDailySteps = (rows) => fitDailyColumn(rows, 'Step count');
+  const fitDailyDistance = (rows) => fitDailyColumn(rows, 'Distance (m)');
+
+  // Active Zone Minutes rows: 1 for a minute in fat burn, 2 for cardio or peak. Returns them in time order.
+  function parseZoneMinutes(rows) {
+    return rows.map((r) => ({
+      time: Date.parse(r.timestamp), minutes: parseFloat(r['total minutes']), source: r['data source'] || '',
+    }))
+      .filter((p) => Number.isFinite(p.time) && Number.isFinite(p.minutes))
+      .sort((a, b) => a.time - b.time);
+  }
+
+  // First index whose time is at or after t.
+  function firstAtOrAfter(points, t) {
+    let lo = 0;
+    let hi = points.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (points[mid].time < t) lo = mid + 1; else hi = mid;
+    }
+    return lo;
+  }
+
+  // Each Google Health workout gets the zone minutes logged from its start up to, not including, its end,
+  // so a row at the moment one workout ends and the next begins counts once; one with none
+  // stays null. Two devices can log the same minutes, so each source is summed on its own and the
+  // largest total is used, as for daily steps. Fit sessions keep their own heart minutes.
+  function addZoneMinutes(exercises, points) {
+    return exercises.map((e) => {
+      if (e.source !== 'health') return e;
+      const end = e.end.getTime();
+      const bySource = new Map();
+      for (let i = firstAtOrAfter(points, e.start.getTime()); i < points.length && points[i].time < end; i++) {
+        bySource.set(points[i].source, (bySource.get(points[i].source) || 0) + points[i].minutes);
+      }
+      const most = Math.max(0, ...bySource.values());
+      return { ...e, zoneMinutes: most > 0 ? most : null };
+    });
+  }
+
+  const api = {
+    parseZoneMinutes, addZoneMinutes,
+    parseCsv, normalizeActivity, parseExercises, parseFitSession,
+    parseSleeps, parseDaily, dailySteps, fitDailySteps, dailyDistance, fitDailyDistance, isDeleted, offsetPoints, nearestOffset,
+  };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Loads a Google Takeout zip into one Dataset of exercises (with zone minutes), sleeps, daily metrics, steps and distance.
+// ABOUTME: Reads only the entries it needs, never the per-second heart-rate files.
+(function (root) {
+  const Y = root.YIR;
+
+  const DAILY = [
+    { key: 'rhr', file: /Daily Resting Heart Rate\/daily_resting_heart_rate\.csv$/, column: 'beats per minute' },
+    { key: 'hrv', file: /Daily Heart Rate Variability\/daily_heart_rate_variability\.csv$/,
+      column: 'average heart rate variability milliseconds' },
+    { key: 'spo2', file: /Daily Oxygen Saturation\/daily_oxygen_saturation\.csv$/, column: 'average percentage' },
+    { key: 'readiness', file: /Daily Readiness\/daily_readiness\.csv$/, column: 'score' },
+    { key: 'vo2', file: /Daily Vo2 Max\/daily_vo2_max\.csv$/, column: 'daily vo2 max value' },
+  ];
+
+  const FILES = {
+    exercises: /Health Fitness Data_GoogleData\/UserExercises_[^/]*\.csv$/,
+    sleeps: /Health Fitness Data_GoogleData\/UserSleeps_[^/]*\.csv$/,
+    sleepScores: /Health Fitness Data_GoogleData\/UserSleepScores_[^/]*\.csv$/,
+    sleepStages: /Health Fitness Data_GoogleData\/UserSleepStages_[^/]*\.csv$/,
+    steps: /Physical Activity_GoogleData\/Steps\/steps_[^/]*\.csv$/,
+    distance: /Physical Activity_GoogleData\/Distance\/distance_[^/]*\.csv$/,
+    zoneMinutes: /Physical Activity_GoogleData\/Active Zone Minutes\/active_zone_minutes_[^/]*\.csv$/,
+    fitSessions: /Fit\/All Sessions\/[^/]*\.json$/,
+    fitDaily: /Fit\/Daily activity metrics\/Daily activity metrics\.csv$/,
+  };
+
+  // Duplicate when both are the same activity and the shared time covers more than half of either session.
+  function overlapsMostly(fit, health) {
+    if (fit.name !== health.name) return false;
+    // A session with no length is a duplicate when it starts inside the other session.
+    if (fit.end - fit.start === 0) return fit.start >= health.start && fit.start <= health.end;
+    if (health.end - health.start === 0) return health.start >= fit.start && health.start <= fit.end;
+    const overlap = Math.min(fit.end, health.end) - Math.max(fit.start, health.start);
+    return overlap > 0.5 * Math.min(fit.end - fit.start, health.end - health.start);
+  }
+
+  // Heart Points earned during a Health workout, from the Fit sessions it replaces. Each session earns
+  // points evenly over its time; where sessions overlap they logged the same effort, so each stretch of
+  // the workout counts once, at the highest rate among the sessions covering it. Sessions with no length
+  // add their points at each moment no session with a length covers, the largest of any at the same moment.
+  function pointsDuring(health, fits) {
+    const timed = fits.filter((f) => f.end > f.start);
+    const lo = health.start.getTime();
+    const hi = health.end.getTime();
+    const cuts = [...new Set([lo, hi, ...timed.flatMap((f) => [f.start.getTime(), f.end.getTime()])])]
+      .filter((t) => t >= lo && t <= hi).sort((a, b) => a - b);
+    let total = 0;
+    for (let i = 1; i < cuts.length; i++) {
+      const rates = timed.filter((f) => f.start <= cuts[i - 1] && f.end >= cuts[i])
+        .map((f) => f.zoneMinutes / (f.end - f.start));
+      if (rates.length) total += Math.max(...rates) * (cuts[i] - cuts[i - 1]);
+    }
+    const atMoment = new Map();
+    for (const f of fits) {
+      if (f.end - f.start !== 0 || timed.some((t) => f.start >= t.start && f.start <= t.end)) continue;
+      const t = f.start.getTime();
+      atMoment.set(t, Math.max(atMoment.get(t) || 0, f.zoneMinutes));
+    }
+    for (const points of atMoment.values()) total += points;
+    return total;
+  }
+
+  // Adds Fit daily totals to Health daily totals in place. Inside Health coverage the Health totals
+  // stand and Fit fills only missing days. A day at the edge of Health coverage can be partly
+  // recorded, so there the larger total wins.
+  function fillFromFit(totals, fitTotals) {
+    const healthDays = new Set(totals.keys());
+    const nextDay = (day, by) => new Date(Date.parse(day + 'T00:00:00Z') + by * 86400000).toISOString().slice(0, 10);
+    const atEdge = (day) => !healthDays.has(nextDay(day, -1)) || !healthDays.has(nextDay(day, 1));
+    for (const [day, v] of fitTotals) {
+      if (!healthDays.has(day)) totals.set(day, v);
+      else if (atEdge(day)) totals.set(day, Math.max(totals.get(day), v));
+    }
+    return totals;
+  }
+
+  const hasZoneMinutes = (e) => e.zoneMinutes !== null && e.zoneMinutes !== undefined;
+
+  // A Health workout without zone minutes takes the Heart Points earned during it from the Fit
+  // duplicates it replaces, since the Active Zone Minutes series does not reach back as far as Fit does.
+  function mergeExercises(healthExercises, fitExercises) {
+    const health = healthExercises.map((h) => ({ ...h }));
+    const replaced = new Map();
+    const kept = fitExercises.filter((f) => {
+      const twins = health.filter((h) => overlapsMostly(f, h));
+      for (const h of twins) {
+        if (hasZoneMinutes(h) || !hasZoneMinutes(f)) continue;
+        if (!replaced.has(h)) replaced.set(h, []);
+        replaced.get(h).push(f);
+      }
+      return !twins.length;
+    });
+    for (const [h, fits] of replaced) h.zoneMinutes = pointsDuring(h, fits);
+    return health.concat(kept).sort((a, b) => a.start - b.start);
+  }
+
+  // Calls fn with every YYYY-MM-DD local date that has data. Google Health steps are left out:
+  // their local day comes from the nearest recorded offset, which can be a guess far from any record.
+  function eachDate(dataset, fitStepDays, fn) {
+    dataset.exercises.forEach((e) => fn(e.localDate));
+    dataset.sleeps.forEach((s) => fn(s.localDate));
+    Object.values(dataset.daily).forEach((m) => m.forEach((_, d) => fn(d)));
+    fitStepDays.forEach(fn);
+  }
+
+  // A year with only Google Health steps needs them on two or more days, so a few steps
+  // pushed across midnight by a guessed offset do not add a year.
+  function collectYears(dataset, fitStepDays, healthStepDays) {
+    const years = new Set();
+    const yearOf = (d) => Number(d.slice(0, 4));
+    eachDate(dataset, fitStepDays, (d) => { if (yearOf(d)) years.add(yearOf(d)); });
+    const stepDaysByYear = new Map();
+    for (const d of healthStepDays) stepDaysByYear.set(yearOf(d), (stepDaysByYear.get(yearOf(d)) || 0) + 1);
+    for (const [y, days] of stepDaysByYear) if (y && days >= 2) years.add(y);
+    return [...years].sort((a, b) => a - b);
+  }
+
+  // The latest local date with data; Google Health steps count only when nothing else does.
+  function latestDate(dataset, fitStepDays, healthStepDays) {
+    let last = null;
+    const later = (d) => { if (!last || d > last) last = d; };
+    eachDate(dataset, fitStepDays, later);
+    if (!last) healthStepDays.forEach(later);
+    return last;
+  }
+
+  async function loadTakeout(blob, onProgress) {
+    const progress = onProgress || (() => {});
+    progress('Reading archive index…');
+    const zip = await Y.openZip(blob);
+    const entriesFor = (re) => zip.entries.filter((e) => re.test(e.name));
+    const readCsvs = async (re, label) => {
+      const rows = [];
+      for (const entry of entriesFor(re)) {
+        progress('Reading ' + label + ': ' + entry.name.split('/').pop());
+        for (const row of Y.parseCsv(await zip.readText(entry))) rows.push(row);
+      }
+      return rows;
+    };
+
+    // Records that cannot be read are skipped and counted, so one bad record does not stop the load.
+    let skipped = 0;
+    // Exercises the user deleted are left out on purpose and are not counted as skipped.
+    const exerciseRows = (await readCsvs(FILES.exercises, 'exercises'))
+      .filter((r) => !Y.isDeleted(r));
+    const healthExercises = Y.addZoneMinutes(Y.parseExercises(exerciseRows),
+      Y.parseZoneMinutes(await readCsvs(FILES.zoneMinutes, 'zone minutes')));
+    skipped += exerciseRows.length - healthExercises.length;
+    const fitEntries = entriesFor(FILES.fitSessions);
+    const fitExercises = [];
+    for (let i = 0; i < fitEntries.length; i++) {
+      if (i % 100 === 0) progress('Reading Google Fit sessions: ' + i + ' of ' + fitEntries.length);
+      const name = fitEntries[i].name.split('/').pop();
+      let ex = null;
+      try {
+        ex = Y.parseFitSession(await zip.readText(fitEntries[i]), name);
+      } catch (err) {
+        if (!(err instanceof SyntaxError) && !/readable start or end time/.test(err.message)) throw err;
+        skipped++;
+      }
+      if (ex) fitExercises.push(ex);
+    }
+
+    const sleepRows = await readCsvs(FILES.sleeps, 'sleep');
+    const sleeps = Y.parseSleeps(
+      sleepRows,
+      await readCsvs(FILES.sleepScores, 'sleep scores'),
+      await readCsvs(FILES.sleepStages, 'sleep stages'),
+    );
+
+    const daily = {};
+    for (const spec of DAILY) daily[spec.key] = Y.parseDaily(await readCsvs(spec.file, spec.key), spec.column);
+
+    // Step rows have no offset of their own, so each takes the one recorded nearest in time by a sleep or workout.
+    const offsetAt = Y.nearestOffset([].concat(
+      Y.offsetPoints(exerciseRows, 'exercise_start', 'utc_offset'),
+      Y.offsetPoints(sleepRows, 'sleep_start', 'start_utc_offset'),
+      Y.offsetPoints(sleepRows, 'sleep_end', 'end_utc_offset'),
+    ));
+    const steps = Y.dailySteps(await readCsvs(FILES.steps, 'steps'), offsetAt);
+    const healthStepDays = [...steps.keys()];
+    const fitDailyRows = await readCsvs(FILES.fitDaily, 'Google Fit daily activity');
+    const fitSteps = Y.fitDailySteps(fitDailyRows);
+    fillFromFit(steps, fitSteps);
+    const distance = fillFromFit(Y.dailyDistance(await readCsvs(FILES.distance, 'distance'), offsetAt),
+      Y.fitDailyDistance(fitDailyRows));
+
+    const dataset = { exercises: mergeExercises(healthExercises, fitExercises), sleeps, daily, steps, distance };
+    const fitStepDays = [...fitSteps.keys()];
+    dataset.years = collectYears(dataset, fitStepDays, healthStepDays);
+    dataset.lastDate = latestDate(dataset, fitStepDays, healthStepDays);
+    dataset.skipped = skipped + sleepRows.length - sleeps.length;
+    progress('Loaded');
+    return dataset;
+  }
+
+  const api = { loadTakeout, mergeExercises };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Builds the per-year summary shown on the dashboard from a loaded Dataset.
+// ABOUTME: Headline numbers, activity totals, sleep statistics and monthly metric averages.
+(function (root) {
+  const inYear = (date, year) => date.slice(0, 4) === String(year);
+  // Sleeps shorter than this are naps, not a night's sleep.
+  const MIN_NIGHT_MINUTES = 180;
+
+  function mean(values) {
+    const nums = values.filter((v) => v !== null && v !== undefined && Number.isFinite(v));
+    if (!nums.length) return null;
+    return nums.reduce((a, b) => a + b, 0) / nums.length;
+  }
+
+  function round(v, digits = 0) {
+    if (v === null) return null;
+    const f = 10 ** digits;
+    return Math.round(v * f) / f;
+  }
+
+  function valuesInYear(map, year) {
+    const out = [];
+    for (const [d, v] of map) if (inYear(d, year)) out.push([d, v]);
+    return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  }
+
+  function formatClock(minutes) {
+    const m = Math.round(((minutes % 1440) + 1440) % 1440) % 1440;
+    return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  }
+
+  // Mean of times of day (minutes after midnight) treating the day as a circle.
+  function circularMeanTime(minutesList) {
+    if (!minutesList.length) return null;
+    let x = 0;
+    let y = 0;
+    for (const m of minutesList) {
+      const a = (m / 1440) * 2 * Math.PI;
+      x += Math.cos(a);
+      y += Math.sin(a);
+    }
+    const angle = Math.atan2(y, x);
+    return formatClock((angle / (2 * Math.PI)) * 1440);
+  }
+
+  function localMinutes(date, offsetMinutes) {
+    const shifted = new Date(date.getTime() + offsetMinutes * 60000);
+    return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
+  }
+
+  function overlaps(a, b) {
+    return a.start < b.end && b.start < a.end;
+  }
+
+  function mainSleeps(sleeps, year) {
+    const byDate = new Map();
+    for (const s of sleeps) {
+      if (!inYear(s.localDate, year) || s.minutesAsleep < MIN_NIGHT_MINUTES) continue;
+      if (!byDate.has(s.localDate)) byDate.set(s.localDate, []);
+      byDate.get(s.localDate).push(s);
+    }
+    const mains = [];
+    for (const records of byDate.values()) {
+      // The newest sleep algorithm wins over records of the same sleep; the longest sleep left is the main sleep.
+      const kept = records.filter((s) => !records.some((o) => (o.version || 0) > (s.version || 0) && overlaps(s, o)));
+      mains.push(kept.reduce((a, b) => (b.minutesAsleep > a.minutesAsleep ? b : a)));
+    }
+    return mains.sort((a, b) => (a.localDate < b.localDate ? -1 : 1));
+  }
+
+  // Buckets the score as it is displayed, rounded to a whole number.
+  function scoreBucket(rawScore) {
+    const score = Math.round(rawScore);
+    if (score < 60) return '<60';
+    if (score < 70) return '60-69';
+    if (score < 80) return '70-79';
+    if (score < 90) return '80-89';
+    return '90+';
+  }
+
+  function summarizeSleep(nights) {
+    const withStages = nights.filter((n) => n.stages);
+    const stageAvg = withStages.length ? {
+      deep: round(mean(withStages.map((n) => n.stages.deep))),
+      light: round(mean(withStages.map((n) => n.stages.light))),
+      rem: round(mean(withStages.map((n) => n.stages.rem))),
+      wake: round(mean(withStages.map((n) => n.stages.wake))),
+    } : null;
+    const scoreBuckets = { '<60': 0, '60-69': 0, '70-79': 0, '80-89': 0, '90+': 0 };
+    const monthScores = Array.from({ length: 12 }, () => []);
+    for (const n of nights) {
+      if (n.score === null) continue;
+      scoreBuckets[scoreBucket(n.score)]++;
+      monthScores[Number(n.localDate.slice(5, 7)) - 1].push(n.score);
+    }
+    const months = monthScores
+      .map((scores, i) => ({ month: i + 1, mean: mean(scores) }))
+      .filter((m) => m.mean !== null);
+    // Months are compared on unrounded means so near ties still pick distinct months.
+    const pick = (better) => {
+      if (!months.length) return null;
+      const m = months.reduce((a, b) => (better(b.mean, a.mean) ? b : a));
+      return { month: m.month, score: round(m.mean) };
+    };
+    const best = pick((x, y) => x > y);
+    const worst = pick((x, y) => x < y);
+    return {
+      // bed is the local time the night started, in minutes after midnight.
+      nights: nights.map((n) => ({
+        date: n.localDate, minutes: n.minutesAsleep, score: n.score, bed: localMinutes(n.start, n.startOffset),
+      })),
+      stageAvg,
+      scoreBuckets,
+      avgBed: circularMeanTime(nights.map((n) => localMinutes(n.start, n.startOffset))),
+      avgWake: circularMeanTime(nights.map((n) => localMinutes(n.end, n.endOffset))),
+      bestMonth: best,
+      worstMonth: worst,
+    };
+  }
+
+  function monthlyMeans(map, year, digits) {
+    const months = Array.from({ length: 12 }, () => []);
+    for (const [d, v] of valuesInYear(map, year)) months[Number(d.slice(5, 7)) - 1].push(v);
+    return months.map((vals) => round(mean(vals), digits));
+  }
+
+  function summarizeActivities(exercises) {
+    const byName = new Map();
+    for (const e of exercises) {
+      const a = byName.get(e.name) || { name: e.name, count: 0, totalMin: 0 };
+      a.count++;
+      a.totalMin += Math.max(0, (e.end - e.start) / 60000);
+      byName.set(e.name, a);
+    }
+    return [...byName.values()]
+      .map((a) => ({ ...a, totalMin: Math.round(a.totalMin) }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
+
+  function summarizeYear(dataset, year) {
+    const exercises = dataset.exercises.filter((e) => inYear(e.localDate, year));
+    const activeDates = new Map();
+    for (const e of exercises) activeDates.set(e.localDate, (activeDates.get(e.localDate) || 0) + 1);
+    const nights = mainSleeps(dataset.sleeps, year);
+    const vo2 = valuesInYear(dataset.daily.vo2, year);
+
+    const series = {
+      rhr: monthlyMeans(dataset.daily.rhr, year, 1),
+      hrv: monthlyMeans(dataset.daily.hrv, year, 1),
+      spo2: monthlyMeans(dataset.daily.spo2, year, 1),
+      readiness: monthlyMeans(dataset.daily.readiness, year, 0),
+      steps: monthlyMeans(dataset.steps, year, 0),
+    };
+    const monthly = Array.from({ length: 12 }, (_, i) => ({
+      rhr: series.rhr[i], hrv: series.hrv[i], spo2: series.spo2[i],
+      readiness: series.readiness[i], steps: series.steps[i],
+    }));
+
+    return {
+      year,
+      headline: {
+        workouts: exercises.length,
+        activeDays: activeDates.size,
+        avgSteps: round(mean(valuesInYear(dataset.steps, year).map((p) => p[1]))),
+        avgSleepMin: round(mean(nights.map((n) => n.minutesAsleep))),
+        // Rounded once here to the whole numbers the page shows.
+        avgSleepScore: round(mean(nights.map((n) => n.score))),
+        avgRhr: round(mean(valuesInYear(dataset.daily.rhr, year).map((p) => p[1]))),
+        latestVo2: vo2.length ? round(vo2[vo2.length - 1][1], 1) : null,
+      },
+      activities: summarizeActivities(exercises),
+      activeDates,
+      sleep: summarizeSleep(nights),
+      monthly,
+    };
+  }
+
+  const api = { summarizeYear, circularMeanTime };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: ISO week helpers and detection of routine exercises with automatic weekly targets.
+// ABOUTME: A routine appears in >= 5 weeks; its target is the most common weekly count unless one is chosen.
+(function (root) {
+  const MIN_ROUTINE_WEEKS = 5;
+  const DAY_MS = 86400000;
+
+  function isoWeek(dateStr) {
+    const d = new Date(dateStr.slice(0, 10) + 'T00:00:00Z');
+    const dayOfWeek = (d.getUTCDay() + 6) % 7; // Monday = 0
+    const thursday = new Date(d.getTime() + (3 - dayOfWeek) * DAY_MS);
+    const year = thursday.getUTCFullYear();
+    const jan1 = Date.UTC(year, 0, 1);
+    const week = Math.floor((thursday.getTime() - jan1) / DAY_MS / 7) + 1;
+    return { year, week };
+  }
+
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // The Monday to Sunday range of an ISO week, such as "Aug 3-9" or "Jan 26-Feb 1".
+  function weekDates(year, week) {
+    const jan4 = Date.UTC(year, 0, 4);
+    const firstMonday = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * DAY_MS;
+    const monday = new Date(firstMonday + (week - 1) * 7 * DAY_MS);
+    const sunday = new Date(monday.getTime() + 6 * DAY_MS);
+    const start = MONTHS[monday.getUTCMonth()] + ' ' + monday.getUTCDate();
+    const sameMonth = monday.getUTCMonth() === sunday.getUTCMonth();
+    return start + '-' + (sameMonth ? '' : MONTHS[sunday.getUTCMonth()] + ' ') + sunday.getUTCDate();
+  }
+
+  function weeksInYear(year) {
+    return isoWeek(year + '-12-28').week;
+  }
+
+  function mostCommonCount(counts) {
+    const freq = new Map();
+    for (const c of counts) freq.set(c, (freq.get(c) || 0) + 1);
+    let best = 0;
+    let bestFreq = 0;
+    for (const [count, f] of freq) {
+      if (f > bestFreq || (f === bestFreq && count > best)) { best = count; bestFreq = f; }
+    }
+    return best;
+  }
+
+  function longestRun(flags) {
+    let best = 0;
+    let cur = 0;
+    for (const f of flags) { cur = f ? cur + 1 : 0; best = Math.max(best, cur); }
+    return best;
+  }
+
+  // Weeks of `year` that have started by `today`; future weeks are not counted as missed.
+  function elapsedWeeks(year, today) {
+    const now = isoWeek(today.toISOString());
+    if (now.year > year) return weeksInYear(year);
+    if (now.year < year) return 0;
+    return now.week;
+  }
+
+  // targets maps an activity name to a chosen weekly target that replaces the automatic one.
+  function findRoutines(exercises, year, today = new Date(), targets = new Map()) {
+    const yearWeeks = weeksInYear(year);
+    const totalWeeks = elapsedWeeks(year, today);
+    const byName = new Map();
+    for (const e of exercises) {
+      const { year: y, week } = isoWeek(e.localDate);
+      if (y !== year) continue;
+      if (!byName.has(e.name)) byName.set(e.name, new Array(yearWeeks).fill(0));
+      byName.get(e.name)[week - 1]++;
+    }
+    const routines = [];
+    for (const [name, weekCounts] of byName) {
+      const active = weekCounts.filter((c) => c > 0);
+      if (active.length < MIN_ROUTINE_WEEKS) continue;
+      const autoTarget = mostCommonCount(active);
+      const target = targets.has(name) ? targets.get(name) : autoTarget;
+      const hits = weekCounts.map((c) => c >= target);
+      routines.push({
+        name,
+        target,
+        autoTarget,
+        weeksHit: hits.filter(Boolean).length,
+        weeksActive: active.length,
+        totalWeeks,
+        longestStreak: longestRun(hits),
+        weekCounts,
+        weekDates: weekCounts.map((c, i) => weekDates(year, i + 1)),
+      });
+    }
+    return routines.sort((a, b) => b.weeksHit - a.weeksHit || a.name.localeCompare(b.name));
+  }
+
+  const api = { isoWeek, weeksInYear, weekDates, findRoutines };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Builds the cards of the year Wrapped story from a Dataset, its year summary and routines.
+// ABOUTME: Each card is plain data; a card with nothing behind it, the opening one included, is left out.
+(function (root) {
+  const TOP_ACTIVITIES = 3;
+  const DAY_MS = 86400000;
+  // A new activity needs this many sessions, so a one-off auto-detected label is not news.
+  const NEW_MIN_SESSIONS = 2;
+  const NEW_OTHERS = 3;
+  const WHEN_MIN_WORKOUTS = 5;
+  const COMEBACK_MIN_DAYS = 14;
+  const COMEBACK_WINDOW_DAYS = 30;
+  const STEADY_BED_MINUTES = 60;
+  // An average of steps or sleep is compared only with this many days or nights behind it in both years.
+  const MIN_AVERAGE_DAYS = 30;
+  // A mile, so the distance headline is at least 1 in km or miles.
+  const MIN_DISTANCE_METRES = 1609.344;
+  // Parts of the day by start hour: morning from 5, afternoon from 12, evening from 17, night from 22.
+  const PARTS = [['morning', 5, 12], ['afternoon', 12, 17], ['evening', 17, 22], ['night', 22, 29]];
+  const inYear = (date, year) => date.slice(0, 4) === String(year);
+  const minutesOf = (e) => Math.max(0, (e.end - e.start) / 60000);
+  const oneDecimal = (v) => Math.round(v * 10) / 10;
+  const dayNumber = (date) => Date.parse(date + 'T00:00:00Z') / DAY_MS;
+
+  // The item with the largest value; ties go to the earlier one in the list.
+  function largest(items, valueOf) {
+    let best = null;
+    for (const item of items) if (best === null || valueOf(item) > valueOf(best)) best = item;
+    return best;
+  }
+
+  // Hours to one decimal, or null when no time was recorded, so "0 hours" is never shown as a fact.
+  function hoursOf(sessions) {
+    const hours = oneDecimal(sessions.reduce((sum, e) => sum + minutesOf(e), 0) / 60);
+    return hours > 0 ? hours : null;
+  }
+
+  function activityCard(name, rank, sessions) {
+    // A longest session that rounds to no minutes means no lengths were recorded.
+    const found = largest(sessions, minutesOf);
+    const longest = Math.round(minutesOf(found)) > 0 ? found : null;
+    // Zone minutes that round to zero are no zone data, as for workouts with none in the series.
+    const withZones = sessions.filter((e) => e.zoneMinutes !== null && e.zoneMinutes !== undefined &&
+      Math.round(e.zoneMinutes) > 0);
+    const hardest = largest(withZones, (e) => e.zoneMinutes);
+    return {
+      kind: 'activity',
+      rank,
+      name,
+      count: sessions.length,
+      hours: hoursOf(sessions),
+      longest: longest ? { date: longest.localDate, minutes: Math.round(minutesOf(longest)) } : null,
+      hardest: hardest ? { date: hardest.localDate, zoneMinutes: Math.round(hardest.zoneMinutes) } : null,
+      sameSession: longest !== null && hardest === longest,
+    };
+  }
+
+  // The longest run of consecutive active days, the earlier on a tie; null when no two days are in a row.
+  function longestStreak(activeDates) {
+    const days = [...activeDates.keys()].sort();
+    let best = null;
+    let first = 0;
+    for (let i = 1; i <= days.length; i++) {
+      if (i < days.length && dayNumber(days[i]) - dayNumber(days[i - 1]) === 1) continue;
+      const length = i - first;
+      if (length >= 2 && (!best || length > best.days)) best = { days: length, first: days[first], last: days[i - 1] };
+      first = i;
+    }
+    return best;
+  }
+
+  function busiestMonth(exercises) {
+    const counts = Array(12).fill(0);
+    for (const e of exercises) counts[Number(e.localDate.slice(5, 7)) - 1]++;
+    const month = largest([...counts.keys()], (i) => counts[i]);
+    return counts[month] ? { month: month + 1, workouts: counts[month] } : null;
+  }
+
+  // Monthly resting heart rate means from the daily values, unrounded, so each is rounded only once.
+  function rhrMonths(dataset, year) {
+    const sums = Array.from({ length: 12 }, () => ({ total: 0, n: 0 }));
+    for (const [d, v] of dataset.daily.rhr) {
+      if (!inYear(d, year) || !Number.isFinite(v)) continue;
+      const m = sums[Number(d.slice(5, 7)) - 1];
+      m.total += v;
+      m.n++;
+    }
+    return sums.map((m, i) => ({ month: i + 1, bpm: m.n ? m.total / m.n : null })).filter((m) => m.bpm !== null);
+  }
+
+  function heartCard(dataset, year, s) {
+    const months = rhrMonths(dataset, year);
+    if (!months.length && s.headline.latestVo2 === null) return null;
+    const first = months.length ? { month: months[0].month, bpm: Math.round(months[0].bpm) } : null;
+    const lastMonth = months.length > 1 ? months[months.length - 1] : null;
+    return {
+      kind: 'heart',
+      rhrFirst: first,
+      rhrLast: lastMonth ? { month: lastMonth.month, bpm: Math.round(lastMonth.bpm) } : null,
+      vo2: s.headline.latestVo2,
+    };
+  }
+
+  const metresIn = (dataset, year) => [...dataset.distance].reduce((sum, [d, v]) => sum + (inYear(d, year) ? v : 0), 0);
+  // A day of the year (MM-DD) as it is in the given year: February 29 is February 28 outside leap years.
+  const sameDay = (mmdd, year) => (mmdd === '02-29' && new Date(Date.UTC(year, 1, 29)).getUTCMonth() !== 1 ? '02-28' : mmdd);
+  // True for a date of the year before that falls on or before through (MM-DD), or any date when through is null.
+  const byThrough = (date, through) => through === null || date.slice(5) <= through;
+
+  // True when the export has data on or after date. Google Health steps and all distance are normally
+  // left out of lastDate, so two or more of their days count too; one alone could be a guessed offset
+  // at midnight.
+  function reaches(dataset, date) {
+    if ((dataset.lastDate || '') >= date) return true;
+    return new Set([...dataset.steps.keys(), ...dataset.distance.keys()].filter((d) => d >= date)).size >= 2;
+  }
+
+  // True when the dates include both January and December of the year. For workouts, where a gap is
+  // time without exercise, that shows the whole year was being recorded.
+  function recordedAllYear(dates, year) {
+    const months = new Set();
+    for (const d of dates) if (inYear(d, year)) months.add(d.slice(5, 7));
+    return months.has('01') && months.has('12');
+  }
+
+  // Workout totals are compared only when both years have workouts in January and December.
+  const comparable = (dates, year) => recordedAllYear(dates, year) && recordedAllYear(dates, year - 1);
+
+  // Distance is recorded daily, so days without any mean missing data. Returns last year's metres to
+  // set against this year's, or null when, in either year, a month up to the cut has distance on
+  // fewer than half its days. The cut is the last distance day of this year (MM-DD) unless distance
+  // goes on into the next year.
+  function distanceBefore(dataset, year) {
+    const dates = [...dataset.distance.keys()].sort();
+    const thisYear = dates.filter((d) => inYear(d, year));
+    const over = dates.length && dates[dates.length - 1] > year + '-12-31';
+    const last = thisYear[thisYear.length - 1].slice(5);
+    const through = over || last === '12-31' ? null : sameDay(last, year - 1);
+    const lastMonth = Number((through || '12').slice(0, 2));
+    for (const y of [year, year - 1]) {
+      const perMonth = Array(13).fill(0);
+      for (const d of dates) if (inYear(d, y) && byThrough(d, through)) perMonth[Number(d.slice(5, 7))]++;
+      for (let m = 1; m <= lastMonth; m++) {
+        const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
+        const days = m === lastMonth && through ? Math.min(length, Number(through.slice(3))) : length;
+        if (perMonth[m] * 2 < days) return null;
+      }
+    }
+    const metres = [...dataset.distance].reduce((sum, [d, v]) =>
+      sum + (inYear(d, year - 1) && byThrough(d, through) ? v : 0), 0);
+    return metres > 0 ? { year: year - 1, metres, through } : null;
+  }
+
+  // The activity with the most sessions first logged this year; only when last year has workouts in
+  // January and December, so a habit is not new just because the export starts late or has a gap.
+  function firstsCard(dataset, year, exercises) {
+    const earliest = new Map();
+    for (const e of dataset.exercises) {
+      if (!earliest.has(e.name) || e.localDate < earliest.get(e.name)) earliest.set(e.name, e.localDate);
+    }
+    if (!recordedAllYear(dataset.exercises.map((e) => e.localDate), year - 1)) return null;
+    const counts = new Map();
+    for (const e of exercises) if (inYear(earliest.get(e.name), year)) counts.set(e.name, (counts.get(e.name) || 0) + 1);
+    const found = [...counts].filter(([, n]) => n >= NEW_MIN_SESSIONS)
+      .sort((a, b) => b[1] - a[1] || earliest.get(a[0]).localeCompare(earliest.get(b[0])));
+    if (!found.length) return null;
+    const [name, count] = found[0];
+    return {
+      kind: 'firsts', name, count, first: earliest.get(name),
+      others: found.slice(1, 1 + NEW_OTHERS).map(([n, c]) => ({ name: n, count: c })),
+    };
+  }
+
+  function partOfDay(minutes) {
+    const hour = Math.floor(minutes / 60);
+    return PARTS.find(([, from, to]) => (hour >= from && hour < to) || (hour + 24 >= from && hour + 24 < to))[0];
+  }
+
+  // weekday is 0 for Sunday to 6 for Saturday; share is the percent of timed workouts in that part of
+  // the day, and allTimed says whether that is every workout. At least half must have a known time.
+  function whenCard(exercises) {
+    const timed = exercises.filter((e) => Number.isFinite(e.localMinutes));
+    if (timed.length < WHEN_MIN_WORKOUTS || timed.length * 2 < exercises.length) return null;
+    const parts = new Map(PARTS.map(([name]) => [name, 0]));
+    for (const e of timed) parts.set(partOfDay(e.localMinutes), parts.get(partOfDay(e.localMinutes)) + 1);
+    const part = largest([...parts.keys()], (p) => parts.get(p));
+    const days = Array(7).fill(0);
+    for (const e of exercises) days[new Date(e.localDate + 'T00:00:00Z').getUTCDay()]++;
+    // Monday first, so a tie goes to the earlier day of the week.
+    const weekday = largest([1, 2, 3, 4, 5, 6, 0], (d) => days[d]);
+    return {
+      kind: 'when', part, share: Math.round((parts.get(part) / timed.length) * 100), weekday, workouts: days[weekday],
+      allTimed: timed.length === exercises.length,
+    };
+  }
+
+  // The longest break between two active days of the year, with the workouts in the 30 days from the
+  // return, which can run into the next year.
+  // full is false when the export ends before those 30 days are over.
+  function comebackCard(dataset, activeDates) {
+    const allExercises = dataset.exercises;
+    const days = [...activeDates.keys()].sort();
+    let best = null;
+    for (let i = 1; i < days.length; i++) {
+      const off = dayNumber(days[i]) - dayNumber(days[i - 1]) - 1;
+      if (off >= COMEBACK_MIN_DAYS && (!best || off > best.days)) best = { days: off, last: days[i - 1], back: days[i] };
+    }
+    if (!best) return null;
+    const back = dayNumber(best.back);
+    const after = allExercises.filter((e) => dayNumber(e.localDate) - back >= 0 &&
+      dayNumber(e.localDate) - back < COMEBACK_WINDOW_DAYS).length;
+    const windowEnd = new Date((back + COMEBACK_WINDOW_DAYS - 1) * DAY_MS).toISOString().slice(0, 10);
+    return { kind: 'comeback', ...best, after, full: reaches(dataset, windowEnd) };
+  }
+
+  // Minutes covered by the sessions, with time where they overlap counted once.
+  function coveredMinutes(sessions) {
+    const sorted = sessions.slice().sort((a, b) => a.start - b.start);
+    let total = 0;
+    let end = -Infinity;
+    for (const e of sorted) {
+      const from = Math.max(e.start.getTime(), end);
+      if (e.end.getTime() > from) total += (e.end.getTime() - from) / 60000;
+      end = Math.max(end, e.end.getTime());
+    }
+    return total;
+  }
+
+  // The day with the most minutes of workouts, the earlier on a tie. Sessions logged at the same
+  // time, such as a walk detected during tennis, count their shared time once.
+  function bigDayCard(dataset, exercises) {
+    const byDay = new Map();
+    for (const e of exercises) {
+      if (!byDay.has(e.localDate)) byDay.set(e.localDate, []);
+      byDay.get(e.localDate).push(e);
+    }
+    const total = (date) => coveredMinutes(byDay.get(date));
+    const date = largest([...byDay.keys()].sort(), total);
+    if (date === null || Math.round(total(date)) === 0) return null;
+    const steps = dataset.steps.get(date);
+    const metres = dataset.distance.get(date);
+    return {
+      kind: 'bigday', date, minutes: Math.round(total(date)),
+      activities: [...new Set(byDay.get(date).map((e) => e.name))], workouts: byDay.get(date).length,
+      steps: steps === undefined ? null : Math.round(steps), metres: metres === undefined ? null : metres,
+    };
+  }
+
+  // Percent of nights that started within an hour of the typical bedtime, the day treated as a circle.
+  function steadyShare(nights, bedtime) {
+    const [h, m] = bedtime.split(':').map(Number);
+    const typical = h * 60 + m;
+    const near = nights.filter((n) => {
+      const apart = Math.abs(n.bed - typical) % 1440;
+      return Math.min(apart, 1440 - apart) <= STEADY_BED_MINUTES;
+    });
+    return Math.round((near.length / nights.length) * 100);
+  }
+
+
+  // Some cards compare with the calendar year just before, never an earlier one.
+  function wrapYear(dataset, year, s, routines) {
+    const before = root.YIR.summarizeYear(dataset, year - 1);
+    // When the export ends during this year, last year's workouts stop at the same day of the year (MM-DD).
+    const over = reaches(dataset, (year + 1) + '-01-01');
+    // The year's data ends at the later of lastDate and its last steps or distance day.
+    const ends = [dataset.lastDate || '', ...dataset.steps.keys(), ...dataset.distance.keys()]
+      .filter((d) => inYear(d, year)).sort();
+    const end = ends[ends.length - 1];
+    const through = !over && end && end < year + '-12-31' ? sameDay(end.slice(5), year - 1) : null;
+    const workoutsThen = dataset.exercises.filter((e) => inYear(e.localDate, year - 1) && byThrough(e.localDate, through)).length;
+    const exercises = dataset.exercises.filter((e) => inYear(e.localDate, year));
+    // From unrounded session minutes, as each activity card's hours are, so the two always agree.
+    const hours = hoursOf(exercises);
+    const worked = s.headline.workouts > 0;
+    const workoutsBefore = comparable(dataset.exercises.map((e) => e.localDate), year) && workoutsThen > 0
+      ? { year: year - 1, workouts: workoutsThen, through } : null;
+    const cards = worked ? [{
+      kind: 'intro', year, workouts: s.headline.workouts, activeDays: s.headline.activeDays, hours, lastYear: workoutsBefore,
+    }] : [];
+
+    s.activities.slice(0, TOP_ACTIVITIES).forEach((a, i) => {
+      cards.push(activityCard(a.name, i + 1, exercises.filter((e) => e.name === a.name)));
+    });
+    const firsts = firstsCard(dataset, year, exercises);
+    if (firsts) cards.push(firsts);
+    const when = whenCard(exercises);
+    if (when) cards.push(when);
+
+    const streak = longestStreak(s.activeDates);
+    if (streak) cards.push({ kind: 'streak', ...streak });
+    const comeback = comebackCard(dataset, s.activeDates);
+    if (comeback) cards.push(comeback);
+
+    // The dashboard's steadiest routine, named only when it was on target in at least one week.
+    if (routines.length && routines[0].weeksHit > 0) {
+      const r = routines[0];
+      cards.push({ kind: 'routine', name: r.name, target: r.target, weeksHit: r.weeksHit, totalWeeks: r.totalWeeks });
+    }
+
+    const month = busiestMonth(exercises);
+    if (month) cards.push({ kind: 'month', ...month });
+    const bigDay = bigDayCard(dataset, exercises);
+    if (bigDay) cards.push(bigDay);
+
+    const nights = s.sleep.nights;
+    if (nights.length) {
+      cards.push({
+        kind: 'sleep',
+        // Unrounded; the card rounds it once for display.
+        hours: nights.reduce((sum, n) => sum + n.minutes, 0) / 60,
+        bestMonth: s.sleep.bestMonth,
+        bedtime: s.sleep.avgBed,
+        nights: nights.length,
+        longest: (({ date, minutes }) => ({ date, minutes }))(largest(nights, (n) => n.minutes)),
+        steady: s.sleep.avgBed ? steadyShare(nights, s.sleep.avgBed) : null,
+        // The rounded average the summary shows, so the two agree.
+        avgMin: s.headline.avgSleepMin,
+        // An average is fair to compare even when a year was only partly recorded, given enough nights.
+        lastYear: nights.length < MIN_AVERAGE_DAYS || before.sleep.nights.length < MIN_AVERAGE_DAYS ? null
+          : { year: year - 1, avgMin: before.headline.avgSleepMin },
+      });
+    }
+
+    if (s.headline.avgSteps !== null) {
+      const days = [...dataset.steps].filter(([d]) => inYear(d, year)).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+      const best = largest(days, (d) => d[1]);
+      cards.push({
+        kind: 'steps', avg: s.headline.avgSteps, bestDay: { date: best[0], steps: Math.round(best[1]) },
+        lastYear: days.length < MIN_AVERAGE_DAYS ||
+          [...dataset.steps.keys()].filter((d) => inYear(d, year - 1)).length < MIN_AVERAGE_DAYS ? null
+          : { year: year - 1, avg: before.headline.avgSteps },
+      });
+    }
+
+    const metres = metresIn(dataset, year);
+    if (metres >= MIN_DISTANCE_METRES) cards.push({ kind: 'distance', metres, lastYear: distanceBefore(dataset, year) });
+
+    const heart = heartCard(dataset, year, s);
+    if (heart) cards.push(heart);
+
+    cards.push({
+      kind: 'summary',
+      year,
+      // A year without workouts leaves its workout figures out rather than showing zeros.
+      workouts: worked ? s.headline.workouts : null,
+      activeDays: worked ? s.headline.activeDays : null,
+      hours: worked ? hours : null,
+      topActivity: s.activities.length ? s.activities[0].name : null,
+      avgSleepMin: s.headline.avgSleepMin,
+      avgSteps: s.headline.avgSteps,
+      // True when no card comes before the summary, so the story can say there is too little data.
+      alone: cards.length === 0,
+    });
+    return cards;
+  }
+
+  const api = { wrapYear };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Draws the Wrapped summary card as a 1080×1920 PNG and saves it as YEAR-wrapped.png.
+// ABOUTME: summaryImage lays out the words; saveSummaryImage draws them on a canvas and downloads the file.
+(function (root) {
+  const WIDTH = 1080;
+  const HEIGHT = 1920;
+  const MARGIN = 96;
+  const TITLE = { size: 112, weight: 800, y: 300 };
+  const STATS_TOP = 520;
+  const LABEL = { size: 40, weight: 400 };
+  const VALUE = { size: 100, weight: 700, below: 100 };
+  const STAT_STEP = 240;
+  const NOTE = { size: 48, weight: 400 };
+
+  // Where each line of the image goes: y is its baseline, and wrap lines break onto more lines when too wide.
+  function summaryImage(words) {
+    const line = (text, style, y, wrap = false) =>
+      ({ text, size: style.size, weight: style.weight, x: MARGIN, y, maxWidth: WIDTH - 2 * MARGIN, wrap });
+    const lines = [line(words.kicker, TITLE, TITLE.y)];
+    words.stats.forEach(([label, value], i) => {
+      const top = STATS_TOP + i * STAT_STEP;
+      lines.push(line(label, LABEL, top), line(value, VALUE, top + VALUE.below));
+    });
+    if (!words.stats.length && words.note) lines.push(line(words.note, NOTE, STATS_TOP, true));
+    return { width: WIDTH, height: HEIGHT, background: '#f2f4f6', ink: '#17212b', lines };
+  }
+
+  // A wrap line breaks between words; any other line shrinks until it fits, so a long name stays whole.
+  function drawLine(ctx, l, family) {
+    let size = l.size;
+    const font = () => { ctx.font = l.weight + ' ' + size + 'px ' + family; };
+    font();
+    if (!l.wrap) {
+      while (size > 12 && ctx.measureText(l.text).width > l.maxWidth) { size -= 4; font(); }
+      ctx.fillText(l.text, l.x, l.y);
+      return;
+    }
+    let y = l.y;
+    let current = '';
+    for (const word of l.text.split(' ')) {
+      const tried = current ? current + ' ' + word : word;
+      if (current && ctx.measureText(tried).width > l.maxWidth) {
+        ctx.fillText(current, l.x, y);
+        y += Math.round(size * 1.3);
+        current = word;
+      } else {
+        current = tried;
+      }
+    }
+    if (current) ctx.fillText(current, l.x, y);
+  }
+
+  // Some browsers start a download only after the click returns, so the file's URL is kept a while.
+  const KEEP_URL_MS = 60000;
+
+  // Downloads the encoded image, or calls onFail when the canvas could not be encoded.
+  function finishSave(blob, year, onFail) {
+    if (!blob) { onFail(); return; }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = year + '-wrapped.png';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), KEEP_URL_MS);
+  }
+
+  // The image uses the Wrapped story's face, so it matches the summary card it is saved from.
+  function imageFamily() {
+    return getComputedStyle(document.documentElement).getPropertyValue('--story-display').trim() || 'sans-serif';
+  }
+
+  function saveSummaryImage(words, year, onFail) {
+    const img = summaryImage(words);
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = img.background;
+    ctx.fillRect(0, 0, img.width, img.height);
+    ctx.fillStyle = img.ink;
+    const family = imageFamily();
+    for (const l of img.lines) drawLine(ctx, l, family);
+    canvas.toBlob((blob) => finishSave(blob, year, onFail), 'image/png');
+  }
+
+  const api = { summaryImage, finishSave, imageFamily, saveSummaryImage };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: The year Wrapped story: words for each card and the full-screen dialog that steps through them.
+// ABOUTME: Tap right or press → for the next card, tap left or press ← to go back; Esc closes.
+(function (root) {
+  const { MONTH_NAMES, num, duration, el } = root.YIR;
+  const PLACES = ['Your top activity', 'In second place', 'In third place'];
+  const COUNT_UP_MS = 700;
+  const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const PARTS = {
+    morning: ['Mornings', 'in the morning, from 5 am to noon'],
+    afternoon: ['Afternoons', 'in the afternoon, from noon to 5 pm'],
+    evening: ['Evenings', 'in the evening, from 5 to 10 pm'],
+    night: ['Nights', 'at night, from 10 pm to 5 am'],
+  };
+  const METRES = { km: 1000, mi: 1609.344 };
+  const MARATHON_KM = 42.195;
+  const EARTH_KM = 40075;
+  // Regions whose distances are shown in miles; everywhere else, the UK included, gets km.
+  const MILE_REGIONS = new Set(['US', 'LR', 'MM']);
+
+  // One decimal only when the value has one, so 51 reads "51" and 20.5 reads "20.5".
+  const decimal = (v) => (Number.isInteger(v) ? num(v) : v.toLocaleString('en-US', { maximumFractionDigits: 1 }));
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  // ", 3 hours in all." or nothing when no time was recorded.
+  const hoursText = (h) => (h === null ? '.' : ', ' + decimal(h) + plural(h, ' hour', ' hours') + ' in all.');
+  const day = (date) => MONTH_NAMES[Number(date.slice(5, 7)) - 1] + ' ' + Number(date.slice(8, 10));
+  const oneDecimal = (v) => Math.round(v * 10) / 10;
+  // "A", "A and B", "A, B and C".
+  const list = (items) => (items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1]);
+  const unitWord = (v, unit) => (unit === 'km' ? ' km' : plural(v, ' mile', ' miles'));
+
+  // 'mi' for a locale whose region measures in miles, otherwise 'km'.
+  function distanceUnit(locale) {
+    try {
+      return MILE_REGIONS.has(new Intl.Locale(locale).maximize().region) ? 'mi' : 'km';
+    } catch (err) {
+      if (err instanceof RangeError) return 'km';
+      throw err;
+    }
+  }
+
+  // "in 2025", or "by December 10, 2025" for a total up to the day this year's data ends.
+  const when = (lastYear) => (lastYear.through ? 'by ' + day('2000-' + lastYear.through) + ', ' : 'in ') + lastYear.year;
+
+  // How this year's figure compares with last year's, e.g. "18 more workouts than in 2025.".
+  function versus(now, before, lastYear, more, fewer, same) {
+    if (now === before) return same + ' as ' + when(lastYear) + '.';
+    const by = Math.abs(now - before);
+    return num(by) + ' ' + (now > before ? more : fewer)(by) + ' than ' + when(lastYear) + '.';
+  }
+
+  function distanceDetails(c, unit) {
+    const km = c.metres / 1000;
+    // Each wording is chosen from the number as shown, so 0.97 of a marathon reads "1 marathon".
+    const marathons = km / MARATHON_KM < 10 ? oneDecimal(km / MARATHON_KM) : Math.round(km / MARATHON_KM);
+    const lines = [];
+    if (marathons >= 1) lines.push('That is ' + decimal(marathons) + plural(marathons, ' marathon.', ' marathons.'));
+    else if (marathons > 0) lines.push('That is ' + decimal(marathons) + ' of a marathon.');
+    const percent = Math.round((km / EARTH_KM) * 100);
+    const trips = oneDecimal(km / EARTH_KM);
+    if (percent >= 100) lines.push(trips <= 1 ? 'Or once around the Earth.' : 'Or ' + decimal(trips) + ' times around the Earth.');
+    else if (percent >= 1) lines.push('Or ' + percent + '% of the way around the Earth.');
+    if (c.lastYear) {
+      const now = Math.round(c.metres / METRES[unit]);
+      const before = Math.round(c.lastYear.metres / METRES[unit]);
+      lines.push(versus(now, before, c.lastYear, (n) => unitWord(n, unit).trim() + ' more',
+        (n) => unitWord(n, unit).trim() + ' less', 'The same distance'));
+    }
+    return lines;
+  }
+
+  function sleepDetails(c) {
+    const details = [];
+    if (c.bestMonth) details.push('Best sleep: ' + MONTH_NAMES[c.bestMonth.month - 1] + ', average score ' + c.bestMonth.score + '.');
+    if (c.bedtime) {
+      details.push('Typical bedtime: ' + c.bedtime +
+        (c.steady == null ? '.' : ', within an hour on ' + c.steady + '% of nights.'));
+    }
+    if (c.longest) details.push('Longest night: ' + duration(c.longest.minutes) + ' on ' + day(c.longest.date) + '.');
+    if (c.lastYear) {
+      details.push('Average night: ' + duration(c.avgMin) + ', ' + versus(c.avgMin, c.lastYear.avgMin, c.lastYear,
+        (n) => plural(n, 'minute', 'minutes') + ' more', (n) => plural(n, 'minute', 'minutes') + ' less', 'the same'));
+    }
+    return details;
+  }
+
+  function activityDetails(c) {
+    const lines = [];
+    const longest = c.longest ? duration(c.longest.minutes) : null;
+    if (c.hardest && c.sameSession) {
+      return ['Longest, with the most zone minutes: ' + longest + ' and ' + num(c.hardest.zoneMinutes) +
+        plural(c.hardest.zoneMinutes, ' zone minute on ', ' zone minutes on ') + day(c.longest.date) + '.'];
+    }
+    if (c.longest) lines.push('Longest: ' + longest + ' on ' + day(c.longest.date) + '.');
+    if (c.hardest) lines.push('Most zone minutes: ' + num(c.hardest.zoneMinutes) + ' on ' + day(c.hardest.date) + '.');
+    return lines;
+  }
+
+  function heartText(c) {
+    const details = [];
+    if (!c.rhrFirst) return { big: c.vo2, rest: 'VO₂ max, your latest reading.', details };
+    if (c.vo2 !== null) details.push('VO₂ max, latest: ' + decimal(c.vo2) + '.');
+    const first = MONTH_NAMES[c.rhrFirst.month - 1];
+    if (!c.rhrLast) return { big: c.rhrFirst.bpm, rest: 'bpm resting heart rate in ' + first + '.', details };
+    const last = MONTH_NAMES[c.rhrLast.month - 1];
+    const change = c.rhrLast.bpm === c.rhrFirst.bpm ? 'the same as in ' + first
+      : (c.rhrLast.bpm < c.rhrFirst.bpm ? 'down' : 'up') + ' from ' + c.rhrFirst.bpm + ' in ' + first;
+    return { big: c.rhrLast.bpm, rest: 'bpm resting heart rate in ' + last + ', ' + change + '.', details };
+  }
+
+  function summaryStats(c) {
+    const stats = [
+      ['Workouts', c.workouts === null ? null : num(c.workouts)],
+      ['Active days', c.activeDays === null ? null : num(c.activeDays)],
+      ['Hours of exercise', c.hours === null ? null : decimal(c.hours)],
+      ['Top activity', c.topActivity],
+      ['Average sleep', c.avgSleepMin === null ? null : duration(c.avgSleepMin)],
+      ['Average daily steps', c.avgSteps === null ? null : num(c.avgSteps)],
+    ];
+    return stats.filter((s) => s[1] !== null).slice(0, 5);
+  }
+
+  // The words a card shows: a kicker, a big number or word, the sentence it starts, and detail lines.
+  // big is the number to count up to, or null for a word.
+  function cardText(c, unit = 'km') {
+    const text = (kicker, big, rest, details = [], bigText = null) =>
+      ({ kicker, big, bigText: bigText === null ? decimal(big) : bigText, rest, details });
+    switch (c.kind) {
+      case 'intro':
+        return text('Your ' + c.year, c.workouts, plural(c.workouts, 'workout', 'workouts') + ' on ' +
+          num(c.activeDays) + plural(c.activeDays, ' day', ' days') + hoursText(c.hours),
+        c.lastYear ? [versus(c.workouts, c.lastYear.workouts, c.lastYear, (n) => plural(n, 'more workout', 'more workouts'),
+          (n) => plural(n, 'fewer workout', 'fewer workouts'), 'The same number of workouts')] : []);
+      case 'activity':
+        return text(PLACES[c.rank - 1], c.count, c.name + plural(c.count, ' session', ' sessions') +
+          hoursText(c.hours), activityDetails(c));
+      case 'firsts':
+        return text('New this year', c.count, c.name + plural(c.count, ' session', ' sessions') + ', the first on ' +
+          day(c.first) + '.', c.others.length ? ['Also new: ' + c.others.map((o) => o.name + ' (' + num(o.count) + ')')
+          .join(', ') + '.'] : []);
+      case 'when':
+        return text('When you move', null, c.share + '% of your workouts ' +
+          (c.allTimed === false ? 'with a known start time began ' : 'started ') + PARTS[c.part][1] + '.',
+          ['Favourite day: ' + WEEKDAYS[c.weekday] + ', ' + num(c.workouts) + plural(c.workouts, ' workout.', ' workouts.')],
+          PARTS[c.part][0]);
+      case 'comeback':
+        return text('Comeback', c.days, plural(c.days, 'day', 'days') + ' without a workout after ' + day(c.last) +
+          '. Back on ' + day(c.back) + ', with ' + num(c.after) + plural(c.after, ' workout', ' workouts') +
+          (c.full === false ? ' since.' : ' in the 30 days from then.'));
+      case 'bigday': {
+        const parts = [num(c.workouts) + plural(c.workouts, ' workout', ' workouts')];
+        // Steps and distance that show as 0 are left out rather than given as a fact.
+        if (c.steps) parts.push(num(c.steps) + plural(c.steps, ' step', ' steps'));
+        const v = c.metres === null ? 0 : oneDecimal(c.metres / METRES[unit]);
+        if (v > 0) parts.push(decimal(v) + unitWord(v, unit));
+        return text('Biggest day', c.minutes, plural(c.minutes, 'minute', 'minutes') + ' of exercise on ' + day(c.date) +
+          ': ' + list(c.activities) + '.', [parts.join(', ') + '.']);
+      }
+      case 'distance': {
+        const total = Math.round(c.metres / METRES[unit]);
+        return text('Distance', total, unitWord(total, unit).trim() + ' covered.', distanceDetails(c, unit));
+      }
+      case 'streak':
+        return text('Longest streak', c.days, 'days in a row with a workout, ' + day(c.first) + ' to ' + day(c.last) + '.');
+      case 'routine':
+        return text('Steadiest routine', c.weeksHit, plural(c.weeksHit, 'week', 'weeks') + ' on target for ' + c.name +
+          ', out of ' + c.totalWeeks + '. Target: ' + c.target + ' a week.');
+      case 'month':
+        return text('Busiest month', null, num(c.workouts) + plural(c.workouts, ' workout.', ' workouts.'), [],
+          MONTH_NAMES[c.month - 1]);
+      case 'sleep':
+        return text('Sleep', Math.round(c.hours), plural(Math.round(c.hours), 'hour', 'hours') + ' asleep over ' +
+          num(c.nights) + plural(c.nights, ' night.', ' nights.'), sleepDetails(c));
+      case 'steps': {
+        const details = ['Biggest day: ' + num(c.bestDay.steps) + ' on ' + day(c.bestDay.date) + '.'];
+        if (c.lastYear) {
+          details.push(versus(c.avg, c.lastYear.avg, c.lastYear, () => 'more a day', () => 'fewer a day', 'The same'));
+        }
+        return text('Steps', c.avg, 'steps on an average day.', details);
+      }
+      case 'heart': {
+        const h = heartText(c);
+        return text('Heart', h.big, h.rest, h.details);
+      }
+      case 'summary': {
+        const stats = summaryStats(c);
+        let note = null;
+        if (!stats.length) {
+          note = c.alone ? 'Not enough data for a Wrapped story this year. The dashboard shows what there is.'
+            : 'That is all the data there is for ' + c.year + '.';
+        }
+        return { kicker: c.year + ' Wrapped', stats, note };
+      }
+      default:
+        throw new Error('Unknown Wrapped card: ' + c.kind);
+    }
+  }
+
+  let state = null;
+
+  // Counts the big number up from 0; with reduced motion it shows at once.
+  function countUp(node, target, bigText) {
+    const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !Number.isFinite(target)) { node.textContent = bigText; return; }
+    const whole = Number.isInteger(target);
+    const started = performance.now();
+    const step = (now) => {
+      // The first frame's time can be a little before started, so t is held at 0 or more.
+      const t = Math.max(0, Math.min(1, (now - started) / COUNT_UP_MS));
+      const v = target * (1 - (1 - t) ** 3);
+      node.textContent = t === 1 ? bigText : whole ? num(Math.floor(v)) : decimal(Math.floor(v * 10) / 10);
+      if (t < 1) state.frame = requestAnimationFrame(step);
+    };
+    node.textContent = '0';
+    state.frame = requestAnimationFrame(step);
+  }
+
+  function cardBody(c, isLast) {
+    const t = cardText(c, state.unit);
+    const kicker = el('p', { class: 'story-kicker' }, t.kicker);
+    if (c.kind === 'summary') {
+      const stats = t.stats.length ? el('dl', { class: 'story-stats' }, ...t.stats.flatMap(([label, value]) =>
+        [el('dt', {}, label), el('dd', {}, value)])) : el('p', { class: 'story-rest' }, t.note);
+      const done = el('button', { type: 'button', class: 'story-done' }, 'Back to dashboard');
+      done.addEventListener('click', () => state.dialog.close());
+      const save = el('button', { type: 'button', class: 'story-save' }, 'Save image');
+      save.addEventListener('click', () => {
+        // A retry after a failure starts from the plain label again.
+        save.textContent = 'Save image';
+        root.YIR.saveSummaryImage(t, state.year, () => {
+          save.textContent = 'Could not make the image. Try again';
+        });
+      });
+      const actions = isLast ? el('div', { class: 'story-actions' }, done, save) : null;
+      return { nodes: [kicker, stats, actions], anim: null };
+    }
+    // The visible number is animated, so screen readers get the final number with the sentence instead.
+    const big = el('p', { class: 'story-big', 'aria-hidden': 'true' });
+    const rest = el('p', { class: 'story-rest' },
+      t.big === null ? null : el('span', { class: 'sr-only' }, t.bigText + ' '), t.rest);
+    const details = t.details.length ? el('ul', { class: 'story-details' }, ...t.details.map((d) => el('li', {}, d))) : null;
+    if (t.big === null) {
+      big.removeAttribute('aria-hidden');
+      big.classList.add('word');
+    }
+    return { nodes: [kicker, big, rest, details], anim: { big, value: t.big, bigText: t.bigText } };
+  }
+
+  function show(index, opening = false) {
+    const { cards, dialog } = state;
+    const next = Math.max(0, Math.min(cards.length - 1, index));
+    // Stepping past either end changes nothing, so the focused button stays where it is.
+    if (next === state.index && !opening) return;
+    state.index = next;
+    if (state.frame) cancelAnimationFrame(state.frame);
+    const c = cards[state.index];
+    const { nodes, anim } = cardBody(c, state.index === cards.length - 1);
+    dialog.querySelector('.story-card').dataset.kind = c.kind;
+    const body = dialog.querySelector('.story-body');
+    // A focused button in the old card would be removed with it, and keys would no longer reach the dialog.
+    const hadFocus = body.contains(document.activeElement);
+    body.replaceChildren(el('p', { class: 'sr-only' }, 'Card ' + (state.index + 1) + ' of ' + cards.length),
+      ...nodes.filter(Boolean));
+    // The body scrolls on a short screen; each card starts at its top.
+    body.scrollTop = 0;
+    if (hadFocus) dialog.querySelector('.story-next').focus();
+    if (anim) {
+      // The big text is sized by its final length, so counting up does not change its size.
+      anim.big.style.setProperty('--chars', Math.max(3, anim.bigText.length));
+      countUp(anim.big, anim.value, anim.bigText);
+    }
+    dialog.querySelector('.story-count').textContent = (state.index + 1) + ' of ' + cards.length;
+    [...dialog.querySelectorAll('.story-progress i')].forEach((seg, i) => {
+      seg.className = i < state.index ? 'seen' : i === state.index ? 'now' : '';
+    });
+    // aria-disabled rather than disabled, so a focused button keeps focus at either end of the story.
+    dialog.querySelector('.story-back').setAttribute('aria-disabled', String(state.index === 0));
+    dialog.querySelector('.story-next').setAttribute('aria-disabled', String(state.index === cards.length - 1));
+  }
+
+  function build(dialog) {
+    const back = el('button', { type: 'button', class: 'story-back' }, 'Back');
+    const next = el('button', { type: 'button', class: 'story-next' }, 'Next');
+    const close = el('button', { type: 'button', class: 'story-close', 'aria-label': 'Close' }, '×');
+    // Focusable by script only, so a tap on the card keeps focus, and the arrow keys, inside the dialog.
+    const card = el('div', { class: 'story-card', tabindex: '-1' },
+      el('div', { class: 'story-progress', 'aria-hidden': 'true' }),
+      el('div', { class: 'story-top' }, el('p', { class: 'story-count' }), close),
+      el('div', { class: 'story-body', 'aria-live': 'polite' }),
+      el('div', { class: 'story-nav' }, back, next));
+    dialog.replaceChildren(card);
+    back.addEventListener('click', () => show(state.index - 1));
+    next.addEventListener('click', () => show(state.index + 1));
+    close.addEventListener('click', () => dialog.close());
+    // A tap on the left third goes back and anywhere else goes forward; buttons keep their own action.
+    card.addEventListener('click', (e) => {
+      if (e.target.closest('button')) return;
+      const box = card.getBoundingClientRect();
+      show(state.index + (e.clientX - box.left < box.width / 3 ? -1 : 1));
+    });
+    dialog.addEventListener('keydown', (e) => {
+      // Alt, Ctrl and Cmd with an arrow are browser shortcuts such as back and forward.
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest('button'))) {
+        e.preventDefault();
+        show(state.index + 1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        show(state.index - 1);
+      }
+    });
+    dialog.addEventListener('close', () => {
+      if (state.frame) cancelAnimationFrame(state.frame);
+      state.opener.focus();
+    });
+  }
+
+  // Opens the story on its first card; closing it returns focus to opener.
+  function openStory(dialog, cards, year, opener) {
+    if (!dialog.querySelector('.story-card')) build(dialog);
+    state = { dialog, cards, year, opener, index: 0, frame: null, unit: distanceUnit(navigator.language) };
+    dialog.setAttribute('aria-label', year + ' Wrapped');
+    dialog.querySelector('.story-progress').replaceChildren(...cards.map(() => el('i')));
+    dialog.showModal();
+    show(0, true);
+    dialog.querySelector('.story-next').focus();
+  }
+
+  const api = { cardText, distanceUnit, openStory };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Builds the dashboard's SVG charts as strings: bars, lines, week strips, calendar heatmap.
+// ABOUTME: Colours come from CSS classes; every mark carries a <title> and data-tip for hover.
+(function (root) {
+  const BAR_MAX = 24;
+  const RADIUS = 4;
+  const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function esc(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  const n = (v) => (Math.round(v * 100) / 100).toString();
+
+  function tip(text) {
+    return ' data-tip="' + esc(text) + '"><title>' + esc(text) + '</title>';
+  }
+
+  function svgOpen(width, height, label) {
+    return '<svg viewBox="0 0 ' + width + ' ' + height + '" width="100%" role="img" aria-label="' +
+      esc(label || 'chart') + '" xmlns="http://www.w3.org/2000/svg">';
+  }
+
+  function niceStep(range, count) {
+    const raw = range / count;
+    const mag = 10 ** Math.floor(Math.log10(raw || 1));
+    const norm = raw / mag;
+    const step = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10;
+    return step * mag;
+  }
+
+  function niceTicks(min, max, count) {
+    if (min === max) { max = min + 1; }
+    const step = niceStep(max - min, count);
+    const start = Math.floor(min / step) * step;
+    const ticks = [Math.round(start * 1e6) / 1e6];
+    while (ticks[ticks.length - 1] < max) ticks.push(Math.round((ticks[ticks.length - 1] + step) * 1e6) / 1e6);
+    return ticks;
+  }
+
+  function compact(v) {
+    if (Math.abs(v) >= 10000) return n(v / 1000) + 'K';
+    return v.toLocaleString('en-US');
+  }
+
+  function gridAndAxis(ticks, y, left, right, format) {
+    const label = format || compact;
+    return ticks.map((t) => '<line class="grid" x1="' + left + '" x2="' + right + '" y1="' + n(y(t)) +
+      '" y2="' + n(y(t)) + '"/><text class="tick" x="' + (left - 6) + '" y="' + n(y(t) + 4) +
+      '" text-anchor="end">' + esc(label(t)) + '</text>').join('');
+  }
+
+  function noData(width, height) {
+    return svgOpen(width, height, 'No data') + '<text class="empty" x="' + width / 2 + '" y="' + height / 2 +
+      '" text-anchor="middle">No data</text></svg>';
+  }
+
+  function barPath(x, w, top, base) {
+    const r = Math.min(RADIUS, base - top, w / 2);
+    return 'M' + n(x) + ' ' + n(base) + ' L' + n(x) + ' ' + n(top + r) + ' Q' + n(x) + ' ' + n(top) + ' ' +
+      n(x + r) + ' ' + n(top) + ' L' + n(x + w - r) + ' ' + n(top) + ' Q' + n(x + w) + ' ' + n(top) + ' ' +
+      n(x + w) + ' ' + n(top + r) + ' L' + n(x + w) + ' ' + n(base) + ' Z';
+  }
+
+  // values: (number|null)[]; labels: string[]; opts: {width, height, format, label, min}
+  function barChart(values, labels, opts) {
+    const o = Object.assign({ width: 560, height: 200, format: compact, label: 'bar chart' }, opts);
+    const present = values.filter((v) => v !== null && v !== undefined);
+    if (!present.length) return noData(o.width, o.height);
+    const left = 44;
+    const right = o.width - 8;
+    const top = 12;
+    const base = o.height - 24;
+    const lo = o.min !== undefined ? o.min : Math.min(0, ...present);
+    const ticks = niceTicks(lo, Math.max(...present), 4);
+    const yMin = ticks[0];
+    const yMax = ticks[ticks.length - 1];
+    const y = (v) => base - ((v - yMin) / (yMax - yMin)) * (base - top);
+    const slot = (right - left) / values.length;
+    const w = Math.min(BAR_MAX, slot * 0.6);
+    const maxValue = Math.max(...present);
+    let out = svgOpen(o.width, o.height, o.label) + gridAndAxis(ticks, y, left, right);
+    out += '<line class="axis" x1="' + left + '" x2="' + right + '" y1="' + base + '" y2="' + base + '"/>';
+    values.forEach((v, i) => {
+      const cx = left + slot * i + slot / 2;
+      out += '<text class="tick" x="' + n(cx) + '" y="' + (base + 16) + '" text-anchor="middle">' +
+        esc(labels[i]) + '</text>';
+      if (v === null || v === undefined) return;
+      out += '<g class="mark"' + tip(labels[i] + ': ' + o.format(v)) +
+        '<rect class="hitbox" x="' + n(cx - slot / 2) + '" y="' + top + '" width="' + n(slot) +
+        '" height="' + (base - top) + '"/><path class="bar" d="' + barPath(cx - w / 2, w, y(v), base) +
+        '"/></g>';
+      if (v === maxValue) {
+        // Near either edge the label lines up with the bar's outer side so it stays inside the chart.
+        const edge = i < 2 ? 'start' : i >= values.length - 2 ? 'end' : 'middle';
+        const lx = edge === 'start' ? cx - w / 2 : edge === 'end' ? cx + w / 2 : cx;
+        out += '<text class="value" x="' + n(lx) + '" y="' + n(y(v) - 5) + '" text-anchor="' + edge + '">' +
+          esc(o.format(v)) + '</text>';
+      }
+    });
+    return out + '</svg>';
+  }
+
+  // points: {x: 'YYYY-MM-DD', y: number}[]; opts: {width, height, yFormat, tickFormat, label, xMin, xMax}
+  function lineChart(points, opts) {
+    const o = Object.assign({ width: 560, height: 200, yFormat: compact, label: 'line chart' }, opts);
+    if (!points.length) return noData(o.width, o.height);
+    const left = 44;
+    const right = o.width - 8;
+    const top = 12;
+    const base = o.height - 24;
+    const t = (p) => Date.parse(p.x + 'T00:00:00Z');
+    const xMin = o.xMin ? Date.parse(o.xMin + 'T00:00:00Z') : t(points[0]);
+    const xMax = o.xMax ? Date.parse(o.xMax + 'T00:00:00Z') : t(points[points.length - 1]);
+    const span = Math.max(1, xMax - xMin);
+    const x = (p) => left + ((t(p) - xMin) / span) * (right - left);
+    const ys = points.map((p) => p.y);
+    const ticks = niceTicks(Math.min(...ys), Math.max(...ys), 4);
+    const yMin = ticks[0];
+    const yMax = ticks[ticks.length - 1];
+    const y = (v) => base - ((v - yMin) / (yMax - yMin)) * (base - top);
+    // Gaps of more than three days start a new segment, so missing nights are not drawn as data.
+    const runs = [];
+    points.forEach((p, i) => {
+      if (!i || t(p) - t(points[i - 1]) > 3 * 86400000) runs.push([]);
+      runs[runs.length - 1].push(p);
+    });
+    // A lone night repeats its point so the round line cap still draws it.
+    const pathOf = (run) => (run.length === 1 ? [run[0], run[0]] : run)
+      .map((p, i) => (i ? 'L' : 'M') + n(x(p)) + ' ' + n(y(p.y))).join(' ');
+    const d = runs.map(pathOf).join(' ');
+    const areaOf = (run) => pathOf(run) + ' L' + n(x(run[run.length - 1])) + ' ' + base +
+      ' L' + n(x(run[0])) + ' ' + base + ' Z';
+    let out = svgOpen(o.width, o.height, o.label) + gridAndAxis(ticks, y, left, right, o.tickFormat);
+    out += '<line class="axis" x1="' + left + '" x2="' + right + '" y1="' + base + '" y2="' + base + '"/>';
+    const firstYear = new Date(xMin).getUTCFullYear();
+    for (let m = 0; m < 12; m++) {
+      const mt = Date.UTC(firstYear, m, 1);
+      if (mt < xMin || mt > xMax) continue;
+      const mx = left + ((mt - xMin) / span) * (right - left);
+      out += '<text class="tick" x="' + n(mx) + '" y="' + (base + 16) + '">' + MONTH_ABBR[m] + '</text>';
+    }
+    runs.forEach((run) => { out += '<path class="area" d="' + areaOf(run) + '"/>'; });
+    out += '<path class="line" d="' + d + '" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    // Each hover target runs from the midpoint with the previous point to the midpoint with the next.
+    const xs = points.map(x);
+    const edge = (i) => (i <= 0 ? Math.max(left, xs[0] - 8)
+      : i >= xs.length ? Math.min(right, xs[xs.length - 1] + 8)
+      : (xs[i - 1] + xs[i]) / 2);
+    points.forEach((p, i) => {
+      out += '<g class="hit"' + tip(p.x + ': ' + o.yFormat(p.y)) +
+        '<rect class="hitbox" x="' + n(edge(i)) + '" y="' + top + '" width="' + n(edge(i + 1) - edge(i)) +
+        '" height="' + (base - top) + '"/><line class="crosshair" x1="' + n(x(p)) + '" x2="' + n(x(p)) +
+        '" y1="' + top + '" y2="' + base + '"/><circle class="dot" cx="' + n(x(p)) + '" cy="' + n(y(p.y)) +
+        '" r="4"/></g>';
+    });
+    return out + '</svg>';
+  }
+
+  // Weeks at or after `elapsed` have not happened yet and are drawn as future.
+  // dates[i], when given, is week i's date range and is shown in its hover label.
+  function weekStrip(weekCounts, target, elapsed = weekCounts.length, dates = []) {
+    const cell = 12;
+    const gap = 2;
+    const width = weekCounts.length * (cell + gap);
+    let out = svgOpen(width, cell, 'weekly sessions');
+    weekCounts.forEach((c, i) => {
+      const future = i >= elapsed;
+      const cls = future ? 'future' : c === 0 ? 'none' : c > target ? 'over' : c >= target ? 'hit' : 'some';
+      const label = 'Week ' + (i + 1) + (dates[i] ? ' (' + dates[i] + ')' : '') + ': ' + (future ? 'not yet' : c + (c === 1 ? ' session' : ' sessions'));
+      // Outlined cells are inset by half their 1px stroke so the outline is not clipped at the edges.
+      const inset = cls === 'none' || cls === 'future' ? 0.5 : 0;
+      const size = cell - 2 * inset;
+      out += '<rect class="wk ' + cls + '" x="' + (i * (cell + gap) + inset) + '" y="' + inset + '" width="' + size +
+        '" height="' + size + '" rx="2"' + tip(label) + '</rect>';
+    });
+    return out + '</svg>';
+  }
+
+  function heatLevel(count) {
+    if (!count) return 0;
+    if (count === 1) return 1;
+    if (count === 2) return 2;
+    return 3;
+  }
+
+  function calendarHeatmap(year, countsByDate) {
+    const cell = 11;
+    const gap = 2;
+    const step = cell + gap;
+    const left = 28;
+    const top = 16;
+    const jan1 = Date.UTC(year, 0, 1);
+    const firstMonday = jan1 - ((new Date(jan1).getUTCDay() + 6) % 7) * 86400000;
+    const days = (Date.UTC(year + 1, 0, 1) - jan1) / 86400000;
+    const weeks = Math.ceil((days + (jan1 - firstMonday) / 86400000) / 7);
+    let out = svgOpen(left + weeks * step, top + 7 * step, 'workouts per day in ' + year);
+    ['Mon', 'Wed', 'Fri'].forEach((d, i) => {
+      out += '<text class="tick" x="0" y="' + (top + (i * 2) * step + cell - 1) + '">' + d + '</text>';
+    });
+    for (let m = 0; m < 12; m++) {
+      const col = Math.floor((Date.UTC(year, m, 1) - firstMonday) / 86400000 / 7);
+      out += '<text class="tick" x="' + (left + col * step) + '" y="10">' + MONTH_ABBR[m] + '</text>';
+    }
+    for (let i = 0; i < days; i++) {
+      const t = jan1 + i * 86400000;
+      const date = new Date(t).toISOString().slice(0, 10);
+      const offset = (t - firstMonday) / 86400000;
+      const col = Math.floor(offset / 7);
+      const row = offset % 7;
+      const c = countsByDate.get(date) || 0;
+      out += '<rect class="day l' + heatLevel(c) + '" x="' + (left + col * step) + '" y="' + (top + row * step) +
+        '" width="' + cell + '" height="' + cell + '" rx="2"' +
+        tip(date + ': ' + c + (c === 1 ? ' workout' : ' workouts')) + '</rect>';
+    }
+    return out + '</svg>';
+  }
+
+  const api = { barChart, lineChart, weekStrip, calendarHeatmap, escapeHtml: esc };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Dashboard UI: loads the chosen Takeout zip, renders year tabs and every section.
+// ABOUTME: Data text goes in via textContent; chart SVG strings are escaped by charts.js.
+(function (root) {
+  const Y = root.YIR;
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const { MONTH_NAMES, num, duration, el } = Y;
+  const NO_DATA = 'No data for this year';
+  let dataset = null;
+  let loadCount = 0;
+  // Weekly targets chosen on the page, by activity name; they apply to every year until the page reloads.
+  const chosenTargets = new Map();
+  // While the primary button is pressed, a summary from a target edit waits; the summary sits above
+  // the lanes, and a change in its height would move the control being clicked.
+  let pointerDown = false;
+  let pendingSummary = null;
+  // Counts year renders, so a summary from an edit in an earlier view is dropped.
+  let yearRenders = 0;
+  // The year on screen and its summary, for the Wrapped story.
+  let shown = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function table(headers, rows) {
+    const t = el('table', {}, el('thead', {}, el('tr', {}, ...headers.map((h) => el('th', {}, h)))));
+    t.append(el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, c))))));
+    return el('details', {}, el('summary', {}, 'Show table'), el('div', { class: 'scroll' }, t));
+  }
+
+  function emptyState(text) { return el('p', { class: 'empty-state' }, text); }
+
+  function tile(label, value, unit) {
+    const v = value === null ? el('div', { class: 'value', title: 'No data' }, '–')
+      : el('div', { class: 'value' }, value, unit ? el('span', { class: 'unit' }, unit) : null);
+    return el('div', { class: 'tile' }, el('div', { class: 'label' }, label), v);
+  }
+
+  function renderHeadline(s) {
+    const h = s.headline;
+    $('headline').replaceChildren(
+      tile('Workouts', num(h.workouts)),
+      tile('Active days', num(h.activeDays)),
+      tile('Average daily steps', h.avgSteps === null ? null : num(h.avgSteps)),
+      tile('Average sleep', h.avgSleepMin === null ? null : duration(h.avgSleepMin)),
+      tile('Average sleep score', h.avgSleepScore === null ? null : Math.round(h.avgSleepScore)),
+      tile('Resting heart rate', h.avgRhr === null ? null : Math.round(h.avgRhr), 'bpm'),
+      tile('VO₂ max, latest', h.latestVo2 === null ? null : h.latestVo2),
+    );
+  }
+
+  function summaryLine(s, routines) {
+    if (!s.headline.workouts) return 'No workouts recorded this year.';
+    let text = num(s.headline.workouts) + ' workouts on ' + num(s.headline.activeDays) + ' days.';
+    // A routine is called the steadiest only when it was on target in at least one week.
+    if (routines.length && routines[0].weeksHit > 0) {
+      const best = routines[0];
+      text += ' ' + best.name + ' was your steadiest routine, on target in ' + best.weeksHit + ' of ' +
+        best.totalWeeks + ' weeks.';
+    }
+    return text;
+  }
+
+  // The same limit in every year, well above any weekly count, so a target chosen in one year fits all.
+  const MAX_TARGET = 99;
+
+  // A box for the weekly target; a whole number from 1 to MAX_TARGET replaces the automatic target.
+  function targetInput(r, onChange) {
+    const max = MAX_TARGET;
+    const input = el('input', { type: 'number', min: '1', max: String(max), step: '1', value: String(r.target),
+      class: 'target-input', 'aria-label': r.name + ' weekly target' });
+    input.addEventListener('change', () => {
+      const v = Number(input.value);
+      if (input.value === '' || !Number.isInteger(v) || v < 1 || v > max) {
+        input.value = String(chosenTargets.has(r.name) ? chosenTargets.get(r.name) : r.autoTarget);
+        return;
+      }
+      chosenTargets.set(r.name, v);
+      onChange();
+    });
+    return input;
+  }
+
+  // Fills the parts of a lane that depend on its target.
+  function fillLane(parts, r) {
+    parts.strip.innerHTML = Y.weekStrip(r.weekCounts, r.target, r.totalWeeks, r.weekDates);
+    parts.score.textContent = r.weeksHit + ' of ' + r.totalWeeks + ' weeks';
+    parts.streak.textContent = 'Best streak ' + r.longestStreak + (r.longestStreak === 1 ? ' week' : ' weeks');
+    parts.reset.textContent = 'Use automatic (' + r.autoTarget + ')';
+    parts.reset.setAttribute('aria-label', parts.reset.textContent + ' for ' + r.name);
+    parts.reset.hidden = !chosenTargets.has(r.name);
+  }
+
+  function routineTable(routines) {
+    const rows = routines.map((r) => [r.name, r.target, r.weeksHit, r.weeksActive, r.longestStreak]);
+    return table(['Activity', 'Target a week', 'Weeks on target', 'Weeks active', 'Best streak'], rows);
+  }
+
+  // Lanes keep their order and their elements while targets are edited, so a click or Tab that
+  // ends an edit still reaches its target; only the parts that depend on a target are refilled.
+  function renderRoutines(routines, recompute) {
+    if (!routines.length) {
+      $('routines').replaceChildren(emptyState('No routines this year. Nothing was done in 5 or more weeks.'));
+      return;
+    }
+    const lanes = el('div', { class: 'lanes' });
+    const parts = new Map();
+    const tableBox = routineTable(routines);
+    const refresh = () => {
+      const byName = new Map(recompute().map((r) => [r.name, r]));
+      for (const [name, p] of parts) fillLane(p, byName.get(name));
+      // Only the table rows are replaced, so its Show table control stays put under the pointer.
+      const fresh = routineTable(routines.map((r) => byName.get(r.name)));
+      tableBox.querySelector('tbody').replaceWith(fresh.querySelector('tbody'));
+    };
+    routines.forEach((r, i) => {
+      const p = {
+        strip: el('div', { class: 'chart-strip' }),
+        score: el('div', { class: 'score' }),
+        streak: el('div', { class: 'streak' }),
+        reset: el('button', { type: 'button', class: 'auto-target' }),
+      };
+      const input = targetInput(r, refresh);
+      p.reset.addEventListener('click', () => {
+        chosenTargets.delete(r.name);
+        input.value = String(r.autoTarget);
+        refresh();
+        input.focus();
+      });
+      parts.set(r.name, p);
+      fillLane(p, r);
+      lanes.append(el('div', { class: 'lane', style: 'animation-delay:' + i * 60 + 'ms' },
+        el('div', {}, el('div', { class: 'name' }, r.name),
+          el('label', { class: 'target' }, 'Target ', input, ' a week'), p.reset),
+        p.strip,
+        el('div', {}, p.score, p.streak, el('div', { class: 'streak' }, 'Active in ' + r.weeksActive + ' weeks'))));
+    });
+    const legend = el('div', { class: 'legend' },
+      el('span', {}, el('i', { class: 'over' }), 'Over target'),
+      el('span', {}, el('i', { class: 'hit' }), 'Target met'),
+      el('span', {}, el('i', { class: 'some' }), 'Some sessions'),
+      el('span', {}, el('i', { class: 'none' }), 'None'));
+    $('routines').replaceChildren(lanes, legend, tableBox);
+  }
+
+  function renderActivities(s, routines) {
+    const routineNames = new Set(routines.map((r) => r.name));
+    const others = s.activities.filter((a) => !routineNames.has(a.name));
+    if (!others.length) {
+      $('activities').replaceChildren(emptyState('No other activities this year.'));
+    } else {
+      const max = others[0].count;
+      const list = el('ol', { class: 'ranked' }, ...others.slice(0, 12).map((a) => el('li', {},
+        el('span', {}, a.name),
+        el('span', { class: 'meter', 'data-tip': a.name + ': ' + a.count + ' sessions, ' + duration(a.totalMin) },
+          el('span', { style: 'width:' + (a.count / max) * 100 + '%' })),
+        el('span', { class: 'count' }, a.count))));
+      $('activities').replaceChildren(list,
+        table(['Activity', 'Sessions', 'Total time'], others.map((a) => [a.name, a.count, duration(a.totalMin)])));
+    }
+    $('heatmap').innerHTML = Y.calendarHeatmap(s.year, s.activeDates);
+  }
+
+  function panel(title, sub, ...content) {
+    return el('div', { class: 'panel' }, el('h3', {}, title), sub ? el('p', { class: 'sub' }, sub) : null, ...content);
+  }
+
+  function renderSleep(s) {
+    const sl = s.sleep;
+    if (!sl.nights.length) { $('sleep').replaceChildren(emptyState(NO_DATA)); return; }
+    const points = sl.nights.map((n) => ({ x: n.date, y: n.minutes / 60 }));
+    const nightly = panel('Time asleep each night', null,
+      el('div', { html: Y.lineChart(points, { yFormat: (h) => duration(h * 60), tickFormat: (h) => h + 'h',
+        label: 'Time asleep each night',
+        xMin: s.year + '-01-01', xMax: s.year + '-12-31' }) }),
+      table(['Night', 'Asleep', 'Score'], sl.nights.map((n) => [n.date, duration(n.minutes),
+        n.score === null ? '–' : Math.round(n.score)])));
+
+    const fmtMonth = (m) => (m ? MONTH_NAMES[m.month - 1] + ' (' + Math.round(m.score) + ')' : '–');
+    const facts = panel('Typical night', null, el('dl', { class: 'facts' },
+      el('dt', {}, 'Bedtime'), el('dd', {}, sl.avgBed || '–'),
+      el('dt', {}, 'Wake time'), el('dd', {}, sl.avgWake || '–'),
+      el('dt', {}, 'Best month'), el('dd', {}, fmtMonth(sl.bestMonth)),
+      el('dt', {}, 'Worst month'), el('dd', {}, fmtMonth(sl.worstMonth))));
+
+    const side = el('div', { class: 'sleep-side' }, facts);
+    if (sl.stageAvg) {
+      const st = sl.stageAvg;
+      const total = st.deep + st.light + st.rem + st.wake;
+      const names = { deep: 'Deep', light: 'Light', rem: 'REM', wake: 'Awake' };
+      const bar = el('div', { class: 'stagebar', role: 'img',
+        'aria-label': Object.keys(names).map((k) => names[k] + ' ' + duration(st[k])).join(', ') },
+      ...Object.keys(names).filter((k) => st[k] > 0).map((k) => {
+        const share = Math.round((st[k] / total) * 100);
+        return el('span', { class: k, style: 'flex:' + st[k], 'data-tip': names[k] + ': ' + duration(st[k]) + ', ' + share + '%' },
+          share >= 12 ? share + '%' : '');
+      }));
+      const legend = el('div', { class: 'legend' }, ...Object.keys(names).map((k) =>
+        el('span', {}, el('i', { class: k }), names[k] + ' ' + duration(st[k]))));
+      side.append(panel('Sleep stages', 'Average per night', bar, legend));
+    }
+    const buckets = Object.keys(sl.scoreBuckets);
+    if (buckets.some((b) => sl.scoreBuckets[b] > 0)) {
+      side.append(panel('Sleep scores', 'Nights in each range',
+        el('div', { html: Y.barChart(buckets.map((b) => sl.scoreBuckets[b]), buckets,
+          { width: 320, height: 160, label: 'Sleep score distribution', format: (v) => v + ' nights' }) })));
+    }
+    $('sleep').replaceChildren(el('div', { class: 'sleep-grid' }, nightly, side));
+  }
+
+  const BODY = [
+    { key: 'rhr', title: 'Resting heart rate', unit: ' bpm', min: null },
+    { key: 'hrv', title: 'Heart rate variability', unit: ' ms', min: 0 },
+    { key: 'spo2', title: 'Blood oxygen', unit: '%', min: null },
+    { key: 'readiness', title: 'Readiness', unit: '', min: 0 },
+    { key: 'steps', title: 'Daily steps', unit: ' steps', min: 0 },
+  ];
+
+  function renderBody(s) {
+    const panels = BODY.map((m) => {
+      const values = s.monthly.map((row) => row[m.key]);
+      const present = values.filter((v) => v !== null);
+      if (!present.length) return panel(m.title, 'Monthly average', emptyState(NO_DATA));
+      const min = m.min === null ? Math.floor(Math.min(...present) * 0.95) : m.min;
+      const fmt = (v) => v.toLocaleString('en-US') + m.unit;
+      return panel(m.title, 'Monthly average',
+        el('div', { html: Y.barChart(values, MONTHS, { width: 360, height: 180, label: m.title, min, format: fmt }) }),
+        table(['Month', m.title], values.map((v, i) => [MONTH_NAMES[i], v === null ? '–' : fmt(v)])));
+    });
+    $('body').replaceChildren(...panels);
+  }
+
+  // The year's routines with the targets chosen on the page.
+  function routinesFor(year) {
+    // Weeks after the export ends are not counted as missed.
+    const exportEnd = new Date(dataset.lastDate + 'T00:00:00Z');
+    const today = new Date(Math.min(Date.now(), exportEnd));
+    return Y.findRoutines(dataset.exercises, year, today, chosenTargets);
+  }
+
+  // The summary line, routine lanes and other activities all depend on the routines and their targets.
+  function renderRoutineSections(year, s) {
+    // The set of routines does not depend on targets, so edits only change each routine's numbers.
+    const findRoutines = () => routinesFor(year);
+    const routines = findRoutines();
+    const thisRender = ++yearRenders;
+    pendingSummary = null;
+    $('year-summary').textContent = summaryLine(s, routines);
+    renderRoutines(routines, () => {
+      const found = findRoutines();
+      // Lands after the click or tap that ended the edit, whose mouse events may come after its release.
+      setTimeout(() => { if (thisRender === yearRenders) setSummary(summaryLine(s, found)); }, 0);
+      return found;
+    });
+    renderActivities(s, routines);
+  }
+
+  function selectYear(year) {
+    for (const b of $('years').children) b.setAttribute('aria-selected', String(Number(b.textContent) === year));
+    const s = Y.summarizeYear(dataset, year);
+    shown = { year, summary: s };
+    $('year-title').textContent = year;
+    $('wrapped-open').textContent = year + ' Wrapped';
+    renderHeadline(s);
+    renderRoutineSections(year, s);
+    renderSleep(s);
+    renderBody(s);
+    const dash = $('dashboard');
+    dash.classList.remove('entering');
+    void dash.offsetWidth;
+    dash.classList.add('entering');
+  }
+
+  function renderTabs() {
+    const nav = $('years');
+    nav.replaceChildren(...dataset.years.map((y) => {
+      const b = el('button', { role: 'tab', type: 'button', 'aria-selected': 'false' }, y);
+      b.addEventListener('click', () => selectYear(y));
+      return b;
+    }));
+    nav.hidden = false;
+  }
+
+  function onTabKey(e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const tabs = [...$('years').children];
+    const i = tabs.indexOf(document.activeElement);
+    if (i < 0) return;
+    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    next.focus();
+    next.click();
+  }
+
+  // An open story shows the old file's figures and hides the status line.
+  function closeStory() {
+    if ($('story').open) $('story').close();
+  }
+
+  async function load(file) {
+    const status = $('status');
+    closeStory();
+    // Only the most recent load may update the page.
+    const myLoad = ++loadCount;
+    try {
+      const loaded = await Y.loadTakeout(file, (msg) => { if (myLoad === loadCount) status.textContent = msg; });
+      if (myLoad !== loadCount) return;
+      // The story may have been opened again while the file was read.
+      closeStory();
+      if (!loaded.years.length) {
+        status.textContent = 'No health or fitness data found in ' + file.name +
+          '. Choose a Takeout zip that includes Fit or Google Health.';
+        return;
+      }
+      dataset = loaded;
+      status.textContent = 'Loaded ' + file.name + '.' + (loaded.skipped
+        ? ' Skipped ' + loaded.skipped + (loaded.skipped === 1 ? ' record' : ' records') + ' that could not be read.'
+        : '');
+      renderTabs();
+      $('dashboard').hidden = false;
+      selectYear(dataset.years[dataset.years.length - 1]);
+    } catch (err) {
+      if (myLoad !== loadCount) return;
+      closeStory();
+      status.textContent = 'Could not read ' + file.name + ': ' + err.message +
+        '. Choose the .zip file that Google Takeout gave you.';
+    }
+  }
+
+  function openWrapped() {
+    const cards = Y.wrapYear(dataset, shown.year, shown.summary, routinesFor(shown.year));
+    Y.openStory($('story'), cards, shown.year, $('wrapped-open'));
+  }
+
+  function setSummary(text) {
+    if (pointerDown) { pendingSummary = text; return; }
+    pendingSummary = null;
+    $('year-summary').textContent = text;
+  }
+
+  function initSummaryHold() {
+    document.addEventListener('pointerdown', (e) => { if (e.button === 0) pointerDown = true; }, true);
+    const release = () => {
+      pointerDown = false;
+      // Waits until the click that follows the release has been handled.
+      setTimeout(() => { if (pendingSummary !== null) setSummary(pendingSummary); }, 0);
+    };
+    document.addEventListener('pointerup', release, true);
+    document.addEventListener('pointercancel', release, true);
+    // A context menu or a switch to another window can swallow the release; typing means no press is under way.
+    document.addEventListener('contextmenu', release, true);
+    document.addEventListener('keydown', release, true);
+    window.addEventListener('blur', release);
+  }
+
+  function initTooltip() {
+    const tipBox = $('tip');
+    document.addEventListener('pointermove', (e) => {
+      const target = e.target.closest ? e.target.closest('[data-tip]') : null;
+      if (!target) { tipBox.hidden = true; return; }
+      tipBox.textContent = target.getAttribute('data-tip');
+      tipBox.hidden = false;
+      const x = Math.min(e.clientX + 12, window.innerWidth - tipBox.offsetWidth - 8);
+      tipBox.style.left = x + 'px';
+      tipBox.style.top = (e.clientY - tipBox.offsetHeight - 10) + 'px';
+    });
+  }
+
+  function init() {
+    $('file').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      // Clearing the picker lets the same file be chosen again.
+      e.target.value = '';
+      if (file) load(file);
+    });
+    // Listen on the whole document, so a zip dropped outside the drop zone is still loaded.
+    const zone = document;
+    zone.addEventListener('dragover', (e) => { e.preventDefault(); $('dropzone').classList.add('dragging'); });
+    zone.addEventListener('dragleave', () => $('dropzone').classList.remove('dragging'));
+    zone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      $('dropzone').classList.remove('dragging');
+      if (e.dataTransfer.files[0]) load(e.dataTransfer.files[0]);
+    });
+    $('years').addEventListener('keydown', onTabKey);
+    initTooltip();
+    initSummaryHold();
+    $('wrapped-open').addEventListener('click', openWrapped);
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+})(globalThis);
+
+</script>
+</body>
+</html>
