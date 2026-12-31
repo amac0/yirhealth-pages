@@ -251,25 +251,26 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   height: min(100dvh, 52rem);
   padding: 1rem 1.5rem 1.25rem;
   border-radius: 14px;
-  background: #1b64be;
-  color: #ffffff;
+  background: #ffe08a;
+  color: #2e2207;
   cursor: pointer;
   user-select: none;
 }
 @media (max-width: 600px) { .story-card { --story-w: 100vw; height: 100dvh; border-radius: 0; } }
-.story-card[data-kind="activity"] { background: #0d5c48; }
-.story-card[data-kind="firsts"] { background: #8a1c7c; }
-.story-card[data-kind="when"] { background: #0b4f6c; }
+.story-card[data-kind="activity"] { background: #9fd3f5; color: #0b2536; }
+.story-card[data-kind="firsts"] { background: #ffc7dd; color: #4a0d35; }
+.story-card[data-kind="when"] { background: #a9dcf0; color: #08303f; }
 .story-card[data-kind="comeback"] { background: #ffb3a7; color: #3b0d06; }
 .story-card[data-kind="bigday"] { background: #c9f26b; color: #1d2a05; }
 .story-card[data-kind="distance"] { background: #d9d2ff; color: #241a5c; }
 .story-card[data-kind="streak"] { background: #f2a600; color: #17212b; }
-.story-card[data-kind="routine"] { background: #3d2a8c; }
-.story-card[data-kind="month"] { background: #c2410c; }
-.story-card[data-kind="sleep"] { background: #101a3a; }
+.story-card[data-kind="routine"] { background: #cdbff7; color: #22124f; }
+.story-card[data-kind="month"] { background: #ffb98a; color: #401503; }
+.story-card[data-kind="sleep"] { background: #b9c6f2; color: #101a3a; }
 .story-card[data-kind="steps"] { background: #8fdcc4; color: #0c2a22; }
-.story-card[data-kind="heart"] { background: #a3123a; }
+.story-card[data-kind="heart"] { background: #ffa9b8; color: #45061a; }
 .story-card[data-kind="summary"] { background: #f2f4f6; color: #17212b; }
+.story-card[data-kind="credits"] { background: #ffe9b8; color: #2e2207; }
 
 .story-progress { display: flex; gap: 4px; }
 .story-progress i { flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: 0.25; }
@@ -281,6 +282,10 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
 
 /* On a short screen the card's words scroll, so its buttons stay on screen. */
 .story-body { align-self: end; min-height: 0; max-height: 100%; overflow-y: auto; padding-bottom: 2rem; }
+/* A card with a drawing fills its height: the words keep their size and the drawing takes what is left. */
+.story-body:has(.story-picture:not([hidden])) { align-self: stretch; display: flex; flex-direction: column; }
+.story-body:has(.story-picture:not([hidden])) > :not(.story-picture) { flex: none; }
+.story-body > .story-picture { flex: 1 1 0; min-height: 0; width: 100%; margin: 0.5rem 0 1.25rem; object-fit: contain; }
 .story-kicker { margin: 0 0 0.5rem; font: 600 1.2rem var(--story-display); }
 .story-big {
   margin: 0;
@@ -296,6 +301,11 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
 }
 /* Letters run wider than digits in most fonts, so a word such as a month name gets a smaller size. */
 .story-big.word { font-size: min(11rem, 22dvh, calc((var(--story-w) - 3rem) * 1.3 / var(--chars, 3))); white-space: normal; overflow-wrap: anywhere; }
+/* Beside a drawing, the big number or word is smaller so the drawing gets the room. */
+@media (min-height: 480.02px) {
+  .story-picture:not([hidden]) ~ .story-big { font-size: min(7rem, 14dvh, calc((var(--story-w) - 3rem) * 1.4 / var(--chars, 3))); }
+  .story-picture:not([hidden]) ~ .story-big.word { font-size: min(7rem, 14dvh, calc((var(--story-w) - 3rem) * 1.3 / var(--chars, 3))); }
+}
 .story-rest { margin: 0.75rem 0 0; font-size: 1.35rem; line-height: 1.3; max-width: 22ch; }
 .story-details { list-style: none; padding: 0; margin: 1.25rem 0 0; font-size: 1rem; line-height: 1.4; }
 .story-details li + li { margin-top: 0.4rem; }
@@ -303,6 +313,9 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
 .story-stats dt { font-size: 0.95rem; }
 /* A long one-word activity name wraps rather than running off a narrow card. */
 .story-stats dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font: 700 2.2rem/1 var(--story-display); font-variant-numeric: tabular-nums; }
+.story-credits { margin: 1rem 0 0; font-size: 0.95rem; line-height: 1.35; }
+.story-credits dt { font-weight: 600; }
+.story-credits dd { margin: 0 0 0.75rem; }
 .story-done, .story-save, .story-nav button {
   font: 600 1rem var(--sans);
   color: inherit;
@@ -1784,6 +1797,106 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
 
+// ABOUTME: Picks the old book drawing for a Wrapped card or activity name and loads the file that holds all the drawings.
+// ABOUTME: The drawings come in one file, so the web host never learns which activities someone does.
+(function (root) {
+  // The first rule that matches the lower-case name wins, so a narrow rule comes before a broad one.
+  const RULES = [
+    ['wheelchair', /wheelchair|hand ?cycling|handbiking/],
+    ['stroller', /stroller/],
+    ['dog-walking', /\bdog\b|canicross/],
+    ['gym-machine', /treadmill|elliptical|ergometer|stair ?climber|stair.climbing machine|weight machines|cross training|ski erg|\bstep (aerobics|training)/],
+    ['rowing', /\brow(ing)?\b/],
+    ['motor-sports', /motor|motocross|\batv\b|race car|kart|snowmobil|jet ski/],
+    ['kit', /baby carrying|train travel|driving(?! range)/],
+    ['water-polo', /water ?polo|water volleyball|canoe polo/],
+    ['scuba-diving', /scuba|freediving|snorkel|technical diving|spearfishing/],
+    ['climbing', /climb|boulder|mountaineer|via ferrata|caving|canyoning|dry tooling|deep water solo/],
+    ['paragliding', /paraglid|skydiv|aerobatics/],
+    ['diving', /diving/],
+    ['fishing', /fishing/],
+    ['snowshoeing', /snowshoe/],
+    ['weights', /sled push/],
+    ['sledding', /sledding|snowboard|bobsle|luge|skeleton/],
+    ['kayaking', /canoe|kayak|paddleboard|paddling|raft|dragon boat/],
+    ['surfing', /surf|wakeboard|bodyboard|kneeboard|skimboard|foiling|water (sport|tubing|skiing)/],
+    ['skiing', /\bski(ing|joring)?\b|biathlon|snow sport|splitboard/],
+    ['sailing', /sailing/],
+    ['cycling', /\bbik(e|ing)|cycl|\bbmx\b|spinning|les mills the trip/],
+    ['swimming', /swim|water (aerobics|jogging)|aquathlon/],
+    ['roller-skating', /roller|inline|skateboard|cross skating|scooter/],
+    ['ice-skating', /skating|curling/],
+    ['hockey', /hockey|lacrosse|hurling|camogie|floorball/],
+    ['football', /rugby|gaelic|(american|australian|flag) football|football.*(american|australian)/],
+    ['soccer', /soccer|futsal|football|sepak/],
+    ['golf', /golf|driving range/],
+    ['basketball', /basketball|netball|handball|volleyball|dodgeball|tchoukball|frisbee|kabaddi|spikeball|goalball/],
+    ['baseball', /baseball|softball/],
+    ['cricket', /cricket/],
+    ['badminton', /badminton|squash|racquetball|racket|padel|pick[el]+ball|frontenis|table tennis/],
+    ['tennis', /tennis/],
+    ['croquet', /croquet|bowl(s|ing)|bocce|boules|p[eé]tanque|horseshoes|cornhole/],
+    ['archery', /archery|kyudo/],
+    ['fencing', /fencing|\bhema\b|kendo/],
+    ['horse-riding', /horse|equestrian|\bpolo\b/],
+    ['boxing', /boxing|savate|muay thai|lethwei|body combat/],
+    ['martial-arts', /wrestling|martial|judo|jiu.jitsu|karate|kung fu|aikido|taekwondo|sambo|krav maga|capoeira|wing chun|tai chi/],
+    ['jump-rope', /jump(ing)? rope|skipping/],
+    ['dancing', /danc|ballet|ballroom|zumba|salsa|tango|bachata|bhangra|merengue|kizomba|hip hop|clogging|two step|flamenco|afrobeats|bollyx|krump|voguing|popping|cheerleading/],
+    ['meditation', /meditat|breathing|pranayama/],
+    ['yoga', /yoga|y7 studio|pilates|stretch|barre\d?\b|mobility|foam rolling|somatic|solidcore|physical therapy|pvolve/],
+    ['track-and-field', /track and field|parkour|obstacle|hyrox|plyometric|trampoline|slacklin/],
+    ['gardening', /garden|hoeing|weeding|mowing|yard|shovel/],
+    ['housework', /house(work|hold| moving)|cleaning|laundry|cooking|carpentry|painting|home improvement/],
+    ['hiking', /hiking|hike|backpacking|rucking|orienteering|nord\w+ walk|walk with weights/],
+    ['running', /\brun|run\b|running|jog|triathlon|duathlon/],
+    ['walking', /walk/],
+    ['weights', /weight|strength|lifting|kettlebell|resistance|sandbag|battle ropes|\btrx\b|isometric|core training|body fit/],
+    ['gymnastics', /gymnast|aerobic|calisthenic|circuit|interval|hiit|crossfit|p90x|boot ?camp|barrys|f45|orangetheory|tabata|cardio|exercise class|one rebel|pole fitness/],
+  ];
+  const FALLBACK = 'kit';
+  // The cards that are not about an activity; each has a drawing named card- and its kind.
+  const CARD_KINDS = ['intro', 'when', 'comeback', 'bigday', 'distance', 'streak', 'routine', 'month', 'sleep', 'steps',
+    'heart', 'summary', 'credits'];
+  const DRAWINGS = [...new Set([FALLBACK, ...RULES.map(([drawing]) => drawing), ...CARD_KINDS.map((kind) => 'card-' + kind)])];
+  const FILE = 'drawings.js';
+
+  function drawingFor(name) {
+    const lower = name.toLowerCase();
+    const rule = RULES.find(([, words]) => words.test(lower));
+    return rule ? rule[0] : FALLBACK;
+  }
+
+  function cardDrawing(card) {
+    return CARD_KINDS.includes(card.kind) ? 'card-' + card.kind : drawingFor(card.name);
+  }
+
+  let loading = null;
+
+  // Resolves to the drawings by name, or to null when the file cannot be loaded; a later call tries again.
+  function loadDrawings() {
+    if (loading) return loading;
+    loading = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = FILE;
+      const fail = () => {
+        script.remove();
+        loading = null;
+        resolve(null);
+      };
+      // A page sent in place of the file, such as a Wi-Fi sign-in, still counts as loaded.
+      script.addEventListener('load', () => (root.YIR_DRAWINGS ? resolve(root.YIR_DRAWINGS) : fail()));
+      script.addEventListener('error', fail);
+      document.head.append(script);
+    });
+    return loading;
+  }
+
+  const api = { DRAWINGS, drawingFor, cardDrawing, loadDrawings };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
 // ABOUTME: The year Wrapped story: words for each card and the full-screen dialog that steps through them.
 // ABOUTME: Tap right or press → for the next card, tap left or press ← to go back; Esc closes.
 (function (root) {
@@ -1981,6 +2094,17 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     }
   }
 
+  // Books listed on one credits page, so a page fits most phones without scrolling.
+  const BOOKS_PER_PAGE = 6;
+
+  // Splits the drawing credits into cards that follow the summary.
+  function creditCards(credits) {
+    const pages = Math.ceil(credits.length / BOOKS_PER_PAGE);
+    return Array.from({ length: pages }, (_, i) => ({
+      kind: 'credits', page: i + 1, pages, books: credits.slice(i * BOOKS_PER_PAGE, (i + 1) * BOOKS_PER_PAGE),
+    }));
+  }
+
   let state = null;
 
   // Counts the big number up from 0; with reduced motion it shows at once.
@@ -2000,14 +2124,53 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     state.frame = requestAnimationFrame(step);
   }
 
-  function cardBody(c, isLast) {
+  // A drawing shorter than this is a speck, so the words get its room instead.
+  const MIN_PICTURE_PX = 80;
+
+  // Shows the card's picture only where the words leave it enough room.
+  function fitPicture() {
+    const picture = state.dialog.querySelector('.story-picture');
+    if (!picture) return;
+    picture.hidden = false;
+    picture.hidden = picture.getBoundingClientRect().height < MIN_PICTURE_PX;
+  }
+
+  // Gives the card's picture its drawing once the drawings are loaded, or removes it when they could not be.
+  function fillPicture() {
+    const picture = state.dialog.querySelector('.story-picture');
+    if (!picture || state.drawings === undefined) return;
+    if (state.drawings) picture.src = state.drawings[picture.dataset.drawing];
+    else picture.remove();
+  }
+
+  function doneButton() {
+    const done = el('button', { type: 'button', class: 'story-done' }, 'Back to dashboard');
+    done.addEventListener('click', () => state.dialog.close());
+    return done;
+  }
+
+  function creditsBody(c) {
+    const books = el('dl', { class: 'story-credits' }, ...c.books.flatMap((b) =>
+      [el('dt', {}, b.from), el('dd', {}, b.titles.join('; '))]));
+    const actions = c.page === c.pages ? el('div', { class: 'story-actions' }, doneButton()) : null;
+    return [el('p', { class: 'story-kicker' }, 'The drawings'), books, actions];
+  }
+
+  // Adds the credits after the summary.
+  function addCredits() {
+    state.cards = [...state.cards, ...creditCards(root.YIR_DRAWING_CREDITS)];
+    state.dialog.querySelector('.story-next').setAttribute('aria-disabled', 'false');
+  }
+
+  function cardBody(c) {
+    // The words say it all, so the drawing is decoration to a screen reader.
+    const picture = el('img', { class: 'story-picture', alt: '', draggable: 'false', 'data-drawing': root.YIR.cardDrawing(c) });
+    if (c.kind === 'credits') return { nodes: [picture, ...creditsBody(c)], anim: null };
     const t = cardText(c, state.unit);
     const kicker = el('p', { class: 'story-kicker' }, t.kicker);
     if (c.kind === 'summary') {
       const stats = t.stats.length ? el('dl', { class: 'story-stats' }, ...t.stats.flatMap(([label, value]) =>
         [el('dt', {}, label), el('dd', {}, value)])) : el('p', { class: 'story-rest' }, t.note);
-      const done = el('button', { type: 'button', class: 'story-done' }, 'Back to dashboard');
-      done.addEventListener('click', () => state.dialog.close());
       const save = el('button', { type: 'button', class: 'story-save' }, 'Save image');
       save.addEventListener('click', () => {
         // A retry after a failure starts from the plain label again.
@@ -2016,8 +2179,8 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
           save.textContent = 'Could not make the image. Try again';
         });
       });
-      const actions = isLast ? el('div', { class: 'story-actions' }, done, save) : null;
-      return { nodes: [kicker, stats, actions], anim: null };
+      const actions = el('div', { class: 'story-actions' }, doneButton(), save);
+      return { nodes: [t.stats.length ? picture : null, kicker, stats, actions], anim: null };
     }
     // The visible number is animated, so screen readers get the final number with the sentence instead.
     const big = el('p', { class: 'story-big', 'aria-hidden': 'true' });
@@ -2028,7 +2191,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
       big.removeAttribute('aria-hidden');
       big.classList.add('word');
     }
-    return { nodes: [kicker, big, rest, details], anim: { big, value: t.big, bigText: t.bigText } };
+    return { nodes: [picture, kicker, big, rest, details], anim: { big, value: t.big, bigText: t.bigText } };
   }
 
   function show(index, opening = false) {
@@ -2039,13 +2202,17 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     state.index = next;
     if (state.frame) cancelAnimationFrame(state.frame);
     const c = cards[state.index];
-    const { nodes, anim } = cardBody(c, state.index === cards.length - 1);
+    const { nodes, anim } = cardBody(c);
     dialog.querySelector('.story-card').dataset.kind = c.kind;
     const body = dialog.querySelector('.story-body');
     // A focused button in the old card would be removed with it, and keys would no longer reach the dialog.
     const hadFocus = body.contains(document.activeElement);
-    body.replaceChildren(el('p', { class: 'sr-only' }, 'Card ' + (state.index + 1) + ' of ' + cards.length),
+    // Credits have their own count, so the story keeps its length when they are added.
+    const count = c.kind === 'credits' ? 'Credits, ' + c.page + ' of ' + c.pages
+      : (state.index + 1) + ' of ' + state.storyLength;
+    body.replaceChildren(el('p', { class: 'sr-only' }, c.kind === 'credits' ? count : 'Card ' + count),
       ...nodes.filter(Boolean));
+    fillPicture();
     // The body scrolls on a short screen; each card starts at its top.
     body.scrollTop = 0;
     if (hadFocus) dialog.querySelector('.story-next').focus();
@@ -2054,7 +2221,8 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
       anim.big.style.setProperty('--chars', Math.max(3, anim.bigText.length));
       countUp(anim.big, anim.value, anim.bigText);
     }
-    dialog.querySelector('.story-count').textContent = (state.index + 1) + ' of ' + cards.length;
+    fitPicture();
+    dialog.querySelector('.story-count').textContent = count;
     [...dialog.querySelectorAll('.story-progress i')].forEach((seg, i) => {
       seg.className = i < state.index ? 'seen' : i === state.index ? 'now' : '';
     });
@@ -2094,6 +2262,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
         show(state.index - 1);
       }
     });
+    root.addEventListener('resize', () => { if (dialog.open) fitPicture(); });
     dialog.addEventListener('close', () => {
       if (state.frame) cancelAnimationFrame(state.frame);
       state.opener.focus();
@@ -2103,15 +2272,24 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   // Opens the story on its first card; closing it returns focus to opener.
   function openStory(dialog, cards, year, opener) {
     if (!dialog.querySelector('.story-card')) build(dialog);
-    state = { dialog, cards, year, opener, index: 0, frame: null, unit: distanceUnit(navigator.language) };
+    state = { dialog, cards, storyLength: cards.length, year, opener, index: 0, frame: null, unit: distanceUnit(navigator.language) };
     dialog.setAttribute('aria-label', year + ' Wrapped');
     dialog.querySelector('.story-progress').replaceChildren(...cards.map(() => el('i')));
     dialog.showModal();
     show(0, true);
     dialog.querySelector('.story-next').focus();
+    // A story with too little data shows no drawings, so it does not download them.
+    if (cards[cards.length - 1].alone) return;
+    const opened = state;
+    root.YIR.loadDrawings().then((drawings) => {
+      opened.drawings = drawings;
+      if (state !== opened) return;
+      fillPicture();
+      if (drawings) addCredits();
+    });
   }
 
-  const api = { cardText, distanceUnit, openStory };
+  const api = { cardText, creditCards, distanceUnit, openStory };
   root.YIR = Object.assign(root.YIR || {}, api);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
