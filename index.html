@@ -79,6 +79,9 @@ h2 { font-size: 1.5rem; margin: 0 0 0.5rem; line-height: 1.3; }
 .note { color: var(--ink-2); margin: 0; max-width: 70ch; }
 #status { margin: 0.75rem 0 0; color: var(--ink-2); font-size: 0.875rem; }
 #status:empty { margin: 0; }
+.accepted { margin-top: 0.75rem; padding: 0.75rem 1rem; border-left: 3px solid var(--primary); background: var(--primary-light); font-size: 0.875rem; }
+.accepted p { margin: 0; }
+.accepted ul { margin: 0.5rem 0; padding-left: 1.25rem; }
 
 #years[hidden] { display: none; }
 #years {
@@ -339,14 +342,20 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
 
 <main class="page">
 <h1 class="page-title">YIRHealth: Year in Review Health</h1>
-<p class="page-subtitle">Load your Google Takeout of Google Fit and Google Health to see each year's workouts, routines, sleep and heart. All processing happens in your browser — your data is not uploaded anywhere. NB Coded by AI with Claude Code.</p>
+<p class="page-subtitle">Load your export from Google Takeout (Google Fit and Google Health), Oura or Garmin to see each year's workouts, routines, sleep and heart. All processing happens in your browser — your data is not uploaded anywhere. NB Coded by AI with Claude Code.</p>
 
 <details class="help-panel">
   <summary>How to use this tool</summary>
   <div class="help-content">
     <ol>
-      <li><strong>Get your data:</strong> Go to takeout.google.com, choose Fit and Google Health (whichever you have), and export them as a .zip.</li>
-      <li><strong>Load:</strong> Drop the zip below, or click to choose it. A large export can take a minute to read.</li>
+      <li><strong>Get your data</strong> as a .zip from the service you use. Oura and Garmin can take days to prepare it.
+        <ul>
+          <li><strong>Google Takeout:</strong> Go to takeout.google.com, choose Fit and Google Health (whichever you have), and export them.</li>
+          <li><strong>Oura:</strong> Sign in to the Membership Hub at membership.ouraring.com, choose Export data, then Request your data.</li>
+          <li><strong>Garmin:</strong> Sign in at garmin.com/account/datamanagement, choose Export Your Data, then Request Data Export.</li>
+        </ul>
+      </li>
+      <li><strong>Load:</strong> Drop the zip below as it came, without unpacking it, or click to choose it. A large export can take a minute to read.</li>
       <li><strong>Explore:</strong> Pick a year, adjust routine targets, and open that year's Wrapped story.</li>
     </ol>
   </div>
@@ -355,12 +364,23 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
 <div class="card">
   <div class="upload-zone" id="dropzone">
     <label for="file">
-      <span class="upload-title">Drop your Takeout zip here</span>
+      <span class="upload-title">Drop your Google Takeout, Oura or Garmin zip here</span>
       <span class="upload-hint">Or click to choose it. The file is read in this tab and never uploaded.</span>
     </label>
     <input type="file" id="file" accept=".zip,application/zip">
   </div>
   <p id="status" role="status" aria-live="polite"></p>
+  <div aria-live="polite">
+    <div id="accepted" class="accepted" hidden>
+      <p>This page can read these files, as the .zip you were given:</p>
+      <ul>
+        <li><strong>Google Takeout</strong> with Fit or Google Health (Fitbit) included, from takeout.google.com</li>
+        <li><strong>Oura</strong> data export, from the Membership Hub at membership.ouraring.com</li>
+        <li><strong>Garmin</strong> data export, from garmin.com/account/datamanagement</li>
+      </ul>
+      <p>Choose the whole .zip, not one of the files inside it. If your browser unpacked it, zip the folder again.</p>
+    </div>
+  </div>
 </div>
 
 <nav id="years" role="tablist" aria-label="Year" hidden></nav>
@@ -556,7 +576,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
 // ABOUTME: Parsers that turn Takeout CSV and JSON text into plain exercise, sleep and daily records.
 // ABOUTME: Covers Google Health (Fitbit) CSVs and legacy Google Fit session JSON.
 (function (root) {
-  function parseCsvRows(text) {
+  function parseCsvRows(text, delimiter) {
     const rows = [];
     let row = [];
     let field = '';
@@ -568,7 +588,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
         else if (c === '"') inQuotes = false;
         else field += c;
       } else if (c === '"') inQuotes = true;
-      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === delimiter) { row.push(field); field = ''; }
       else if (c === '\n' || c === '\r') {
         if (c === '\r' && text[i + 1] === '\n') i++;
         row.push(field); rows.push(row); row = []; field = '';
@@ -578,8 +598,8 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     return rows;
   }
 
-  function parseCsv(text) {
-    const rows = parseCsvRows(text.replace(/^\uFEFF/, ''));
+  function parseCsv(text, delimiter = ',') {
+    const rows = parseCsvRows(text.replace(/^\uFEFF/, ''), delimiter);
     if (!rows.length) return [];
     const header = rows[0];
     return rows.slice(1).filter((r) => r.length > 1 || r[0] !== '').map((r) => {
@@ -858,7 +878,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   }
 
   const api = {
-    parseZoneMinutes, addZoneMinutes,
+    offsetMinutes, parseZoneMinutes, addZoneMinutes,
     parseCsv, normalizeActivity, parseExercises, parseFitSession,
     parseSleeps, parseDaily, dailySteps, fitDailySteps, dailyDistance, fitDailyDistance, isDeleted, offsetPoints, nearestOffset,
   };
@@ -866,7 +886,328 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
 
-// ABOUTME: Loads a Google Takeout zip into one Dataset of exercises (with zone minutes), sleeps, daily metrics, steps and distance.
+// ABOUTME: Reads an Oura export: workouts, sleep, daily scores and steps from the CSV files in App Data.
+// ABOUTME: Turns Oura's columns into the rows the Google Health parsers take, so both share one set of rules.
+(function (root) {
+  const Y = root.YIR;
+
+  const file = (name) => new RegExp('(^|/)App Data/' + name + '\\.csv$');
+  const FILES = {
+    workouts: file('workout'),
+    sleeps: file('sleepmodel'),
+    sleepScores: file('dailysleep'),
+    activity: file('dailyactivity'),
+    readiness: file('dailyreadiness'),
+    spo2: file('dailyspo2'),
+    vo2: file('vo2max'),
+  };
+  // Oura also records quiet rests, which are not sleep.
+  const NOT_SLEEP = new Set(['rest', 'deleted']);
+  // Oura writes this heart rate when it has no reading.
+  const NO_HEART_RATE = '255';
+  const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+  const isOura = (entries) => entries.some((e) => Object.values(FILES).some((re) => re.test(e.name)));
+
+  // "+02:00" from 2024-03-01T10:00:00.000+02:00, or '' when the time has no offset, as with a time ending in Z.
+  const offsetOf = (time) => (/T.*([+-]\d{2}:\d{2})$/.exec(time || '') || ['', ''])[1];
+
+  // Oura activities that already have a name here, in lower case; the rest are written out in words.
+  const NAMES = {
+    cycling: 'Bike', indoorcycling: 'Stationary bike', hiit: 'HIIT', housework: 'Housework', other: 'Workout',
+  };
+
+  // Oura writes activities as strengthTraining, which reads as two words.
+  function activityName(activity) {
+    const name = activity || '';
+    return NAMES[name.toLowerCase()] || Y.normalizeActivity(name.replace(/([a-z])([A-Z])/g, '$1 $2'));
+  }
+
+  function parseWorkouts(rows) {
+    return rows.flatMap((r) => Y.parseExercises([{
+      exercise_start: r.start_datetime,
+      exercise_end: r.end_datetime,
+      utc_offset: offsetOf(r.start_datetime),
+    }]).map((e) => ({
+      ...e,
+      // Without an offset the local day is known only from Oura's own day.
+      localDate: e.localMinutes === null && DAY.test(r.day) ? r.day : e.localDate,
+      name: activityName(r.activity),
+      source: 'oura',
+    }))).sort((a, b) => a.start - b.start);
+  }
+
+  const minutes = (seconds) => (Number(seconds) || 0) / 60;
+
+  function parseNights(rows, scoreRows) {
+    const scoreByDay = Y.parseDaily(scoreRows.map((r) => ({ timestamp: r.day, value: r.score })), 'value');
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    // A night whose times do not say the time zone takes that of the nearest night that does.
+    const offsetAt = Y.nearestOffset(rows.filter((r) => offsetOf(r.bedtime_start) && Number.isFinite(Date.parse(r.bedtime_start)))
+      .map((r) => ({ time: Date.parse(r.bedtime_start), offset: Y.offsetMinutes(offsetOf(r.bedtime_start)) })));
+    return Y.parseSleeps(rows.map((r) => ({
+      sleep_id: r.id,
+      sleep_start: r.bedtime_start,
+      sleep_end: r.bedtime_end,
+      start_utc_offset: offsetOf(r.bedtime_start),
+      end_utc_offset: offsetOf(r.bedtime_end),
+      minutes_asleep: minutes(r.total_sleep_duration),
+      minutes_awake: minutes(r.awake_time),
+    })), [], []).map((s) => {
+      const r = byId.get(s.id);
+      const stages = {
+        deep: minutes(r.deep_sleep_duration), light: minutes(r.light_sleep_duration),
+        rem: minutes(r.rem_sleep_duration), wake: minutes(r.awake_time),
+      };
+      // Oura may count a night that ends before midnight toward the next day.
+      const localDate = DAY.test(r.day) ? r.day : s.localDate;
+      // Oura scores the day's main sleep, so a nap has no score.
+      const score = r.type === 'long_sleep' && scoreByDay.has(localDate) ? scoreByDay.get(localDate) : null;
+      return {
+        ...s,
+        localDate,
+        startOffset: offsetOf(r.bedtime_start) ? s.startOffset : offsetAt(s.start.getTime()),
+        endOffset: offsetOf(r.bedtime_end) ? s.endOffset : offsetAt(s.end.getTime()),
+        score,
+        stages: stages.deep + stages.light + stages.rem > 0 ? stages : null,
+      };
+    });
+  }
+
+  // The average from {"average": 97.5}, or '' when there is none.
+  function averageOf(json) {
+    try {
+      const value = JSON.parse(json || 'null');
+      return value && value.average ? value.average : '';
+    } catch (err) {
+      if (err instanceof SyntaxError) return '';
+      throw err;
+    }
+  }
+
+  // One value a day; a day without one, or with 0 because the ring was not worn, is left out.
+  function daily(rows, valueOf) {
+    const byDay = Y.parseDaily(rows.map((r) => ({ timestamp: r.day, value: valueOf(r) })), 'value');
+    return new Map([...byDay].filter(([, v]) => v > 0));
+  }
+
+  // The longest long sleep of each day.
+  function mainNights(rows) {
+    const byDay = new Map();
+    for (const r of rows.filter((row) => row.type === 'long_sleep')) {
+      const kept = byDay.get(r.day);
+      if (!kept || minutes(r.total_sleep_duration) > minutes(kept.total_sleep_duration)) byDay.set(r.day, r);
+    }
+    return [...byDay.values()];
+  }
+
+  async function readOura(zip, progress) {
+    const read = async (re, label) => {
+      const entry = zip.entries.find((e) => re.test(e.name));
+      if (!entry) return [];
+      progress('Reading ' + label + '…');
+      return Y.parseCsv(await zip.readText(entry), ';');
+    };
+    const workoutRows = await read(FILES.workouts, 'workouts');
+    const sleepRows = (await read(FILES.sleeps, 'sleep')).filter((r) => !NOT_SLEEP.has(r.type));
+    const exercises = parseWorkouts(workoutRows);
+    const sleeps = parseNights(sleepRows, await read(FILES.sleepScores, 'sleep scores'));
+    const nights = mainNights(sleepRows);
+    return {
+      exercises,
+      sleeps,
+      daily: {
+        rhr: daily(nights, (r) => (r.lowest_heart_rate === NO_HEART_RATE ? '' : r.lowest_heart_rate)),
+        hrv: daily(nights, (r) => r.average_hrv),
+        spo2: daily(await read(FILES.spo2, 'blood oxygen'), (r) => averageOf(r.spo2_percentage)),
+        readiness: daily(await read(FILES.readiness, 'readiness'), (r) => r.score),
+        vo2: daily(await read(FILES.vo2, 'VO₂ max'), (r) => r.vo2_max),
+      },
+      steps: daily(await read(FILES.activity, 'daily activity'), (r) => r.steps),
+      // Oura gives only a walking equivalent of all movement, not a distance covered.
+      distance: new Map(),
+      skipped: workoutRows.length - exercises.length + sleepRows.length - sleeps.length,
+    };
+  }
+
+  const api = { isOura, readOura };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Reads a Garmin data export: activities, sleep and daily summaries from the JSON files in DI_CONNECT.
+// ABOUTME: Never opens the zip of recorded activity files inside it; the summaries hold what the page shows.
+(function (root) {
+  const Y = root.YIR;
+
+  const FOLDER = /(^|\/)DI_CONNECT\//;
+  const FILES = {
+    activities: /(^|\/)DI_CONNECT\/.*summarizedActivities\.json$/,
+    sleeps: /(^|\/)DI_CONNECT\/.*sleepData\.json$/,
+    days: /(^|\/)DI_CONNECT\/.*UDSFile_[^/]*\.json$/,
+  };
+  // Garmin fills in a usual bedtime when the watch was off or saw no clear sleep; those are not measured nights.
+  // Some off-wrist nights even have stages, with hours of deep sleep for a watch lying still.
+  const NOT_MEASURED = new Set(['OFF_WRIST', 'UNCONFIRMED']);
+
+  // Garmin types whose activity already has a name here; the rest are written out from the type.
+  const NAMES = {
+    street_running: 'Run', track_running: 'Run', treadmill_running: 'Treadmill run',
+    cycling: 'Bike', road_biking: 'Bike', indoor_cycling: 'Stationary bike',
+    lap_swimming: 'Swim', open_water_swimming: 'Swim - open',
+    casual_walking: 'Walk', speed_walking: 'Walk',
+    other: 'Workout', uncategorized: 'Workout',
+    hiit: 'HIIT', stair_climbing: 'Stair climber', e_bike_fitness: 'E-bike', e_bike_mountain: 'E-bike',
+    snow_shoe: 'Snowshoeing', resort_skiing_snowboarding: 'Skiing or snowboarding',
+    backcountry_skiing_snowboarding: 'Skiing or snowboarding',
+  };
+
+  const isGarmin = (entries) => entries.some((e) => FOLDER.test(e.name));
+
+  // Garmin adds a version or a winter sports mark to some types, as in tennis_v2 and skating_ws.
+  function activityName(type) {
+    const base = String(type || '').toLowerCase().replace(/_(v\d+|ws)$/, '');
+    return NAMES[base] || Y.normalizeActivity(base);
+  }
+
+  // Garmin lists a multisport session, such as a triathlon, as a whole and again as its legs, with the
+  // changes between them. The legs count; the whole counts only when it is listed without any.
+  const isTransition = (a) => /transition/i.test(a.activityType);
+  function withoutWholes(parsed) {
+    const single = parsed.filter((p) => !isTransition(p.a));
+    const isWhole = (p) => p.a.parent === true || /^multi_?sport/i.test(p.a.activityType);
+    const legs = single.filter((p) => !isWhole(p));
+    return single.filter((p) => !isWhole(p) ||
+      !legs.some((leg) => leg.exercise.start >= p.exercise.start && leg.exercise.start < p.exercise.end));
+  }
+
+  const isRecord = (r) => r !== null && typeof r === 'object';
+  // Garmin's times are in UTC without saying so.
+  const utc = (time) => Date.parse(typeof time === 'string' ? time + 'Z' : '');
+  const isDay = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  // A Date can hold no more than this many milliseconds; a day is kept spare for the time zone.
+  const isTime = (t) => Number.isFinite(t) && Math.abs(t) < 8.64e15 - 86400000;
+  const positive = (v) => Number.isFinite(v) && v > 0;
+
+  // Returns null for an activity whose time cannot be read.
+  function parseActivity(a) {
+    if (!isRecord(a) || !isTime(a.startTimeGmt) || !isTime(a.startTimeGmt + (a.duration || 0))) return null;
+    // The local start is written as if it were UTC.
+    const local = isTime(a.startTimeLocal) ? new Date(a.startTimeLocal) : null;
+    const start = new Date(a.startTimeGmt);
+    return {
+      start,
+      end: new Date(a.startTimeGmt + Math.max(0, a.duration || 0)),
+      localDate: (local || start).toISOString().slice(0, 10),
+      localMinutes: local ? local.getUTCHours() * 60 + local.getUTCMinutes() : null,
+      name: activityName(a.activityType),
+      source: 'garmin',
+      logType: '',
+      zoneMinutes: null,
+    };
+  }
+
+  const minutes = (seconds) => (positive(seconds) ? seconds / 60 : 0);
+
+  // Returns null for a night whose times cannot be read. offsetAt gives the minutes east of UTC at a time.
+  function parseNight(r, offsetAt) {
+    const start = utc(r.sleepStartTimestampGMT);
+    const end = utc(r.sleepEndTimestampGMT);
+    if (!isDay(r.calendarDate) || !isTime(start) || !isTime(end)) return null;
+    const stages = {
+      deep: minutes(r.deepSleepSeconds), light: minutes(r.lightSleepSeconds),
+      // Older watches do not tell REM sleep from the rest, which is not the same as having none.
+      rem: Number.isFinite(r.remSleepSeconds) ? minutes(r.remSleepSeconds) : null,
+      wake: minutes(r.awakeSleepSeconds),
+    };
+    const score = isRecord(r.sleepScores) ? r.sleepScores.overallScore : null;
+    return {
+      id: r.calendarDate + ' ' + start,
+      localDate: r.calendarDate,
+      start: new Date(start),
+      end: new Date(end),
+      startOffset: offsetAt(start),
+      endOffset: offsetAt(end),
+      minutesAsleep: stages.deep + stages.light + stages.rem,
+      minutesAwake: stages.wake,
+      score: positive(score) ? score : null,
+      version: 0,
+      stages,
+    };
+  }
+
+  const wasMeasured = (r) => !NOT_MEASURED.has(r.sleepWindowConfirmationType) &&
+    minutes(r.deepSleepSeconds) + minutes(r.lightSleepSeconds) + minutes(r.remSleepSeconds) > 0;
+
+  // One value a day; a day without one, or with 0 because the watch was not worn, is left out.
+  const daily = (records, key) => new Map(records.filter((r) => positive(r[key])).map((r) => [r.calendarDate, r[key]]));
+
+  async function readGarmin(zip, progress) {
+    let skipped = 0;
+    // The records of every matching file; a file that is not JSON is skipped and counted once.
+    const read = async (re, label, recordsOf = (json) => json) => {
+      const records = [];
+      for (const entry of zip.entries.filter((e) => re.test(e.name))) {
+        progress('Reading ' + label + '…');
+        let json;
+        try {
+          json = JSON.parse(await zip.readText(entry));
+        } catch (err) {
+          if (!(err instanceof SyntaxError)) throw err;
+          skipped++;
+          continue;
+        }
+        for (const record of [].concat(recordsOf(json) || [])) records.push(record);
+      }
+      return records;
+    };
+    const keep = (records, ok) => {
+      const kept = records.filter(ok);
+      skipped += records.length - kept.length;
+      return kept;
+    };
+
+    const activities = await read(FILES.activities, 'activities', (json) => [].concat(json)
+      .flatMap((part) => (isRecord(part) && part.summarizedActivitiesExport) || []));
+    const parsed = activities.map((a) => ({ a, exercise: parseActivity(a) })).filter((p) => p.exercise);
+    skipped += activities.length - parsed.length;
+    const readable = withoutWholes(parsed).sort((a, b) => a.exercise.start - b.exercise.start);
+
+    const days = keep(await read(FILES.days, 'daily summaries'), (r) => isRecord(r) && isDay(r.calendarDate));
+    // Sleep times are in UTC only, so each takes the time zone of the daily summary nearest to it.
+    const offsetAt = Y.nearestOffset(days.map((r) => {
+      const time = utc(r.wellnessStartTimeGmt);
+      return { time, offset: (utc(r.wellnessStartTimeLocal) - time) / 60000 };
+    }).filter((p) => Number.isFinite(p.time) && Math.abs(p.offset) <= 14 * 60));
+
+    const nights = keep(await read(FILES.sleeps, 'sleep'), isRecord).filter(wasMeasured);
+    const parsedNights = nights.map((r) => parseNight(r, offsetAt)).filter(Boolean);
+    skipped += nights.length - parsedNights.length;
+    // A night repeated in a second file has the same id.
+    const sleeps = [...new Map(parsedNights.map((s) => [s.id, s])).values()];
+
+    return {
+      exercises: readable.map((p) => p.exercise),
+      sleeps,
+      daily: {
+        rhr: daily(days, 'restingHeartRate'),
+        hrv: new Map(),
+        spo2: new Map(),
+        readiness: new Map(),
+        vo2: daily(readable.map((p) => ({ calendarDate: p.exercise.localDate, vo2: p.a.vO2MaxValue })), 'vo2'),
+      },
+      steps: daily(days, 'totalSteps'),
+      distance: daily(days, 'totalDistanceMeters'),
+      skipped,
+    };
+  }
+
+  const api = { isGarmin, readGarmin };
+  root.YIR = Object.assign(root.YIR || {}, api);
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(globalThis);
+
+// ABOUTME: Loads a Google Takeout, Oura or Garmin zip into one Dataset of exercises (with zone minutes), sleeps, daily metrics, steps and distance.
 // ABOUTME: Reads only the entries it needs, never the per-second heart-rate files.
 (function (root) {
   const Y = root.YIR;
@@ -892,9 +1233,13 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     fitDaily: /Fit\/Daily activity metrics\/Daily activity metrics\.csv$/,
   };
 
+  // A longer session may have a wrong time, so it is only ever a repeat of another as long.
+  const LONGEST_SESSION = 48 * 3600000;
+  const isTooLong = (e) => e.end - e.start > LONGEST_SESSION;
+
   // Duplicate when both are the same activity and the shared time covers more than half of either session.
   function overlapsMostly(fit, health) {
-    if (fit.name !== health.name) return false;
+    if (fit.name !== health.name || isTooLong(fit) !== isTooLong(health)) return false;
     // A session with no length is a duplicate when it starts inside the other session.
     if (fit.end - fit.start === 0) return fit.start >= health.start && fit.start <= health.end;
     if (health.end - health.start === 0) return health.start >= fit.start && health.start <= fit.end;
@@ -902,7 +1247,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     return overlap > 0.5 * Math.min(fit.end - fit.start, health.end - health.start);
   }
 
-  // Heart Points earned during a Health workout, from the Fit sessions it replaces. Each session earns
+  // Heart Points earned during a workout, from the sessions it replaces. Each session earns
   // points evenly over its time; where sessions overlap they logged the same effort, so each stretch of
   // the workout counts once, at the highest rate among the sessions covering it. Sessions with no length
   // add their points at each moment no session with a length covers, the largest of any at the same moment.
@@ -962,6 +1307,37 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     return health.concat(kept).sort((a, b) => a.start - b.start);
   }
 
+  // The activity on each UTC day a session touches; only sessions that share one of these can overlap.
+  function dayKeys(e) {
+    if (isTooLong(e)) return ['long ' + e.name];
+    const keys = [];
+    const dayOf = (date) => Math.floor(date.getTime() / 86400000);
+    for (let day = dayOf(e.start); day <= dayOf(e.end); day++) keys.push(day + ' ' + e.name);
+    return keys;
+  }
+
+  // One workout can be logged twice, such as by hand and by the device, or be repeated in a second file.
+  // The longest session of each is kept, with the zone minutes of the others when it has none itself.
+  function dropRepeats(exercises) {
+    const kept = [];
+    const keptByDay = new Map();
+    const repeats = new Map();
+    for (const e of exercises.slice().sort((a, b) => (b.end - b.start) - (a.end - a.start))) {
+      const keys = dayKeys(e);
+      const twin = keys.flatMap((key) => keptByDay.get(key) || []).find((k) => overlapsMostly(e, k));
+      if (!twin) {
+        const copy = { ...e };
+        for (const key of keys) keptByDay.set(key, (keptByDay.get(key) || []).concat(copy));
+        kept.push(copy);
+      } else if (!hasZoneMinutes(twin) && hasZoneMinutes(e)) {
+        if (!repeats.has(twin)) repeats.set(twin, []);
+        repeats.get(twin).push(e);
+      }
+    }
+    for (const [k, others] of repeats) k.zoneMinutes = pointsDuring(k, others);
+    return kept.sort((a, b) => a.start - b.start);
+  }
+
   // Calls fn with every YYYY-MM-DD local date that has data. Google Health steps are left out:
   // their local day comes from the nearest recorded offset, which can be a guess far from any record.
   function eachDate(dataset, fitStepDays, fn) {
@@ -992,10 +1368,18 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     return last;
   }
 
-  async function loadTakeout(blob, onProgress) {
-    const progress = onProgress || (() => {});
-    progress('Reading archive index…');
-    const zip = await Y.openZip(blob);
+  const isTakeout = (entries) => entries.some((e) => /^Takeout\//.test(e.name) ||
+    Object.values(FILES).concat(DAILY.map((d) => d.file)).some((re) => re.test(e.name)));
+
+  // Adds the years and last date. Days in localSteps are the export's own local days; days in guessedSteps
+  // come from a nearby time zone.
+  function withDates(dataset, localSteps, guessedSteps) {
+    dataset.years = collectYears(dataset, localSteps, guessedSteps);
+    dataset.lastDate = latestDate(dataset, localSteps, guessedSteps);
+    return dataset;
+  }
+
+  async function readTakeout(zip, progress) {
     const entriesFor = (re) => zip.entries.filter((e) => re.test(e.name));
     const readCsvs = async (re, label) => {
       const rows = [];
@@ -1053,16 +1437,35 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     const distance = fillFromFit(Y.dailyDistance(await readCsvs(FILES.distance, 'distance'), offsetAt),
       Y.fitDailyDistance(fitDailyRows));
 
-    const dataset = { exercises: mergeExercises(healthExercises, fitExercises), sleeps, daily, steps, distance };
-    const fitStepDays = [...fitSteps.keys()];
-    dataset.years = collectYears(dataset, fitStepDays, healthStepDays);
-    dataset.lastDate = latestDate(dataset, fitStepDays, healthStepDays);
+    const dataset = { exercises: dropRepeats(mergeExercises(healthExercises, fitExercises)), sleeps, daily, steps, distance };
     dataset.skipped = skipped + sleepRows.length - sleeps.length;
+    return withDates(dataset, [...fitSteps.keys()], healthStepDays);
+  }
+
+  // A Mac adds hidden files to the zips it makes, named like the real ones but holding other data.
+  const isMacFile = (name) => /(^|\/)(__MACOSX\/|\._)/.test(name);
+
+  // Loads whichever kind of export the zip is; any other file is refused with an error.
+  async function loadExport(blob, onProgress) {
+    const progress = onProgress || (() => {});
+    progress('Reading archive index…');
+    const zip = await Y.openZip(blob);
+    zip.entries = zip.entries.filter((e) => !isMacFile(e.name));
+    let dataset;
+    if (isTakeout(zip.entries)) {
+      dataset = await readTakeout(zip, progress);
+    } else if (Y.isGarmin(zip.entries) || Y.isOura(zip.entries)) {
+      dataset = await (Y.isGarmin(zip.entries) ? Y.readGarmin : Y.readOura)(zip, progress);
+      dataset.exercises = dropRepeats(dataset.exercises);
+      withDates(dataset, [...dataset.steps.keys()], []);
+    } else {
+      throw new Error('This zip is not a Google Takeout, Oura or Garmin export');
+    }
     progress('Loaded');
     return dataset;
   }
 
-  const api = { loadTakeout, mergeExercises };
+  const api = { loadExport, mergeExercises, dropRepeats };
   root.YIR = Object.assign(root.YIR || {}, api);
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
@@ -1147,7 +1550,11 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   }
 
   function summarizeSleep(nights) {
-    const withStages = nights.filter((n) => n.stages);
+    const anyStages = nights.filter((n) => n.stages);
+    // Some watches do not record REM. The stages are averaged over one set of nights so they add up:
+    // those with REM, or every night when none has it.
+    const withRem = anyStages.filter((n) => n.stages.rem !== null);
+    const withStages = withRem.length ? withRem : anyStages;
     const stageAvg = withStages.length ? {
       deep: round(mean(withStages.map((n) => n.stages.deep))),
       light: round(mean(withStages.map((n) => n.stages.light))),
@@ -1805,7 +2212,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     ['wheelchair', /wheelchair|hand ?cycling|handbiking/],
     ['stroller', /stroller/],
     ['dog-walking', /\bdog\b|canicross/],
-    ['gym-machine', /treadmill|elliptical|ergometer|stair ?climber|stair.climbing machine|weight machines|cross training|ski erg|\bstep (aerobics|training)/],
+    ['gym-machine', /treadmill|elliptical|ergometer|stair ?climber|stair exercise|stair.climbing machine|weight machines|cross training|ski erg|\bstep (aerobics|training)/],
     ['rowing', /\brow(ing)?\b/],
     ['motor-sports', /motor|motocross|\batv\b|race car|kart|snowmobil|jet ski/],
     ['kit', /baby carrying|train travel|driving(?! range)/],
@@ -1817,12 +2224,13 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     ['fishing', /fishing/],
     ['snowshoeing', /snowshoe/],
     ['weights', /sled push/],
+    ['skiing', /skiing (or )?snowboarding/],
     ['sledding', /sledding|snowboard|bobsle|luge|skeleton/],
-    ['kayaking', /canoe|kayak|paddleboard|paddling|raft|dragon boat/],
-    ['surfing', /surf|wakeboard|bodyboard|kneeboard|skimboard|foiling|water (sport|tubing|skiing)/],
+    ['kayaking', /canoe|kayak|paddleboard|paddle sport|paddling|raft|dragon boat/],
+    ['surfing', /surf|wakeboard|kiteboard|bodyboard|kneeboard|skimboard|foiling|water (sport|tubing|skiing)/],
     ['skiing', /\bski(ing|joring)?\b|biathlon|snow sport|splitboard/],
-    ['sailing', /sailing/],
-    ['cycling', /\bbik(e|ing)|cycl|\bbmx\b|spinning|les mills the trip/],
+    ['sailing', /sailing|boating/],
+    ['cycling', /\bbik(e|ing)|cycl|\bbmx\b|spinning|les mills the trip|virtual ride/],
     ['swimming', /swim|water (aerobics|jogging)|aquathlon/],
     ['roller-skating', /roller|inline|skateboard|cross skating|scooter/],
     ['ice-skating', /skating|curling/],
@@ -1830,7 +2238,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     ['football', /rugby|gaelic|(american|australian|flag) football|football.*(american|australian)/],
     ['soccer', /soccer|futsal|football|sepak/],
     ['golf', /golf|driving range/],
-    ['basketball', /basketball|netball|handball|volleyball|dodgeball|tchoukball|frisbee|kabaddi|spikeball|goalball/],
+    ['basketball', /basketball|netball|handball|volleyball|dodgeball|tchoukball|frisbee|ultimate disc|kabaddi|spikeball|goalball/],
     ['baseball', /baseball|softball/],
     ['cricket', /cricket/],
     ['badminton', /badminton|squash|racquetball|racket|padel|pick[el]+ball|frontenis|table tennis/],
@@ -1843,7 +2251,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     ['martial-arts', /wrestling|martial|judo|jiu.jitsu|karate|kung fu|aikido|taekwondo|sambo|krav maga|capoeira|wing chun|tai chi/],
     ['jump-rope', /jump(ing)? rope|skipping/],
     ['dancing', /danc|ballet|ballroom|zumba|salsa|tango|bachata|bhangra|merengue|kizomba|hip hop|clogging|two step|flamenco|afrobeats|bollyx|krump|voguing|popping|cheerleading/],
-    ['meditation', /meditat|breathing|pranayama/],
+    ['meditation', /meditat|breathing|breathwork|pranayama/],
     ['yoga', /yoga|y7 studio|pilates|stretch|barre\d?\b|mobility|foam rolling|somatic|solidcore|physical therapy|pvolve/],
     ['track-and-field', /track and field|parkour|obstacle|hyrox|plyometric|trampoline|slacklin/],
     ['gardening', /garden|hoeing|weeding|mowing|yard|shovel/],
@@ -1852,7 +2260,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     ['running', /\brun|run\b|running|jog|triathlon|duathlon/],
     ['walking', /walk/],
     ['weights', /weight|strength|lifting|kettlebell|resistance|sandbag|battle ropes|\btrx\b|isometric|core training|body fit/],
-    ['gymnastics', /gymnast|aerobic|calisthenic|circuit|interval|hiit|crossfit|p90x|boot ?camp|barrys|f45|orangetheory|tabata|cardio|exercise class|one rebel|pole fitness/],
+    ['gymnastics', /gymnast|aerobic|calisthenic|circuit|interval|hiit|crossfit|p90x|boot ?camp|barrys|f45|orangetheory|tabata|cardio|core exercise|exercise class|one rebel|pole fitness/],
   ];
   const FALLBACK = 'kit';
   // The cards that are not about an activity; each has a drawing named card- and its kind.
@@ -2517,7 +2925,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);
 
-// ABOUTME: Dashboard UI: loads the chosen Takeout zip, renders year tabs and every section.
+// ABOUTME: Dashboard UI: loads the chosen Takeout, Oura or Garmin zip, renders year tabs and every section.
 // ABOUTME: Data text goes in via textContent; chart SVG strings are escaped by charts.js.
 (function (root) {
   const Y = root.YIR;
@@ -2705,14 +3113,16 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
       const st = sl.stageAvg;
       const total = st.deep + st.light + st.rem + st.wake;
       const names = { deep: 'Deep', light: 'Light', rem: 'REM', wake: 'Awake' };
+      // A stage the device does not record has no average.
+      const recorded = Object.keys(names).filter((k) => st[k] !== null);
       const bar = el('div', { class: 'stagebar', role: 'img',
-        'aria-label': Object.keys(names).map((k) => names[k] + ' ' + duration(st[k])).join(', ') },
-      ...Object.keys(names).filter((k) => st[k] > 0).map((k) => {
+        'aria-label': recorded.map((k) => names[k] + ' ' + duration(st[k])).join(', ') },
+      ...recorded.filter((k) => st[k] > 0).map((k) => {
         const share = Math.round((st[k] / total) * 100);
         return el('span', { class: k, style: 'flex:' + st[k], 'data-tip': names[k] + ': ' + duration(st[k]) + ', ' + share + '%' },
           share >= 12 ? share + '%' : '');
       }));
-      const legend = el('div', { class: 'legend' }, ...Object.keys(names).map((k) =>
+      const legend = el('div', { class: 'legend' }, ...recorded.map((k) =>
         el('span', {}, el('i', { class: k }), names[k] + ' ' + duration(st[k]))));
       side.append(panel('Sleep stages', 'Average per night', bar, legend));
     }
@@ -2813,19 +3223,25 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     if ($('story').open) $('story').close();
   }
 
+  // Says what went wrong, with the list of files the page can read.
+  function showLoadError(message) {
+    $('status').textContent = message;
+    $('accepted').hidden = false;
+  }
+
   async function load(file) {
     const status = $('status');
     closeStory();
+    $('accepted').hidden = true;
     // Only the most recent load may update the page.
     const myLoad = ++loadCount;
     try {
-      const loaded = await Y.loadTakeout(file, (msg) => { if (myLoad === loadCount) status.textContent = msg; });
+      const loaded = await Y.loadExport(file, (msg) => { if (myLoad === loadCount) status.textContent = msg; });
       if (myLoad !== loadCount) return;
       // The story may have been opened again while the file was read.
       closeStory();
       if (!loaded.years.length) {
-        status.textContent = 'No health or fitness data found in ' + file.name +
-          '. Choose a Takeout zip that includes Fit or Google Health.';
+        showLoadError('No health or fitness data found in ' + file.name + '.');
         return;
       }
       dataset = loaded;
@@ -2838,8 +3254,7 @@ th, td { text-align: left; padding: 0.15rem 1rem 0.15rem 0; border-bottom: 1px s
     } catch (err) {
       if (myLoad !== loadCount) return;
       closeStory();
-      status.textContent = 'Could not read ' + file.name + ': ' + err.message +
-        '. Choose the .zip file that Google Takeout gave you.';
+      showLoadError('Could not read ' + file.name + ': ' + err.message + '.');
     }
   }
 
